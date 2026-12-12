@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Real2Sim · 三任务场景质量对照</title>
+<style>
+:root{--ink:#132f42;--dim:#466174;--line:#d6e2e8;--green:#007665;--blue:#3f59b0}
+*{box-sizing:border-box}body{margin:0;background:#f2f6f8;color:var(--ink);font:15px/1.65 -apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{width:min(1160px,94%);margin:auto}header{background:#112f43;color:white}header>div{padding:30px 0}
+.eyebrow{color:#90dccf;font:600 12px/1.5 ui-monospace,monospace;letter-spacing:1.8px}h1{margin:10px 0 8px;font-size:clamp(25px,4vw,39px);line-height:1.35}header p{color:#d6e7f2;margin:0}
+section{background:white;border:1px solid var(--line);border-radius:15px;margin:20px 0;padding:clamp(14px,2vw,28px)}
+h2{font-size:21px;margin:0 0 10px;line-height:1.35}h3{font-size:16px;margin:16px 0 4px}
+p{margin:8px 0}small,.note,summary{color:var(--dim);font-size:14px}.flex{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.space{justify-content:space-between}
+label{font-size:13px;color:var(--dim)}select{background:white;color:var(--ink);border-radius:8px;border:1px solid #afc3ce;font:inherit;font-size:14px;padding:7px;cursor:pointer}
+.scroll{overflow-x:auto;margin:16px 0 12px}table{border-collapse:collapse;white-space:nowrap;width:100%;text-align:right;font-size:14px}
+th{background:#eef4f7;font-size:13px;font-weight:500;color:var(--dim)}td,th{padding:10px 12px;border-bottom:1px solid var(--line)}
+td:first-child,th:first-child,td[rowspan]+td,th:nth-child(2),#unstable td:nth-child(2){text-align:left}td[rowspan]{font-weight:650}td.win{background:#e5f6f0;color:#075c4f;font-weight:650}
+.v1,.mujoco{font-weight:600}.v1{color:var(--green)}.mujoco{color:var(--blue)}
+.insight{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px}.insight div{border-top:3px solid #bdd5dc;padding-top:8px;color:var(--dim);font-size:14px}.insight b{display:block;font-size:15px;color:var(--ink)}
+summary{cursor:pointer;font-weight:600}details{padding-top:9px}a{color:var(--blue)}
+#plot{display:block;width:100%;max-height:300px;margin:12px 0 6px}
+.pane{position:relative;margin-top:12px}.pane img{display:block;width:100%;border-radius:7px;cursor:zoom-in}.pane span{position:absolute;left:5px;padding:3px 9px;background:#0f243ee8;color:white;border-radius:5px;font-size:clamp(9px,1.5vw,14px)}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;font-weight:600;color:var(--dim);margin-top:16px;font-size:14px}
+dialog{max-width:99vw;max-height:98vh;padding:4px;border:0}dialog img{display:block;width:min(1440px,95vw);cursor:zoom-out}dialog::backdrop{background:#071827da}
+#stat{border-left:3px solid #128279;background:#eff9f6;padding:10px 14px;font-size:14px}footer{font-size:13px;padding-bottom:30px;color:var(--dim)}
+@media(max-width:760px){.insight{grid-template-columns:1fr}td,th{padding:7px 8px}h2{font-size:18px}label{display:grid;gap:3px}.cols{font-size:12px}}
+@media print{section{break-inside:avoid;margin:9px 0;border:0;padding:5px}body{background:white}header,header p,.eyebrow{background:white;color:var(--ink)}td,th{font-size:10px;padding:5px}.scroll{overflow:visible}main,header>div{width:100%}}
+</style>
+<header><div><div class="eyebrow">REAL2SIM &nbsp; / &nbsp; VAL &nbsp; / &nbsp; 2026.12.12</div>
+<h1>三个任务的场景重建质量对照</h1>
+<p>最新版 V1 与 MuJoCo 4.0.1　·　每任务 20 条原始动作　·　3 个相机　·　164,058 帧真机画面，328,116 次仿真帧比较</p>
+</div></header>
+<main>
+<section>
+<div class="flex space"><h2>视觉与几何指标</h2><div class="flex">
+<label>视角 <select id="view"><option value="three_equal">三视角等权</option><option value="base_0">主相机</option><option value="left_wrist_0">左腕</option><option value="right_wrist_0">右腕</option></select></label>
+<label>取帧 <select id="stage"><option value="full">全程</option><option value="first">首帧</option><option value="last">末帧</option><option value="timing_le_1ms">双版本时差均 ≤ 1 ms</option></select></label></div></div>
+<p class="note">浅绿标出同任务两版中数值较优的一项，差异是否稳定请查看下方配对区间。每条轨迹等权。PSNR 单位为 dB，表面 F 的匹配距离小于 1 cm。</p>
+<div id="main" class="scroll"></div>
+<p id="coverage" class="note"></p>
+<h3>全程三视角的主要发现</h3>
+<div class="insight">
+<div><b>shiguan · 试管</b>20 条轨迹上，V1 的 7 项指标均优于 MuJoCo。只看主相机时，表面 F 为 0.204 对 0.222，优势来自腕部视角。</div>
+<div><b>grind_solid · 研磨</b>V1 的全图外观与可见表面更接近真机。MuJoCo 在全部 20 条上都有更好的实例 F1、深度质量和位置质量。主相机中，SAM 标为瓶子的实例匹配率分别为 13.3% 和 93.3%。</div>
+<div><b>align · 插板</b>MuJoCo 的外观和深度质量更高。V1 的实例 F1 和可见表面 F 更高。位置质量差异的配对区间跨过零。只看主相机，MuJoCo 七项均值都占优。</div>
+</div></section>
+<section><div class="flex space"><h2>动作过程中的变化</h2>
+<div class="flex"><label>任务 <select id="task"></select></label><label>指标 <select id="metric"></select></label></div></div>
+<div class="flex space"><span class="note" id="curveLabel"></span><div class="flex"><span class="v1">━ 最新版 V1</span><span class="mujoco">┅ MuJoCo</span></div></div>
+<svg id="plot" role="img" aria-label="各时间段两版本平均分"></svg><div id="stat"></div>
+<p class="note">横轴按各相机首末帧曝光时间归一化，每 5% 取一段。曲线和区间使用上方选中的视角，固定显示全程。区间按同一批 20 条轨迹配对重采样 10,000 次，未对多重比较校正。</p></section>
+<section><div class="flex space"><h2>真机与仿真帧对照</h2><div class="flex">
+<label>样本 <select id="sample"></select></label><label>相机 <select id="cam"></select></label>
+<label>帧 <select id="instant"><option value="0">首帧</option><option value="1" selected>中间帧</option><option value="2">末帧</option></select></label></div></div>
+<div class="cols"><div>RGB</div><div>光轴深度</div><div>可见实例</div></div>
+<div class="pane"><img id="panel" tabindex="0" alt="三行真机 / 最新版 / MuJoCo 同时刻样例，点按放大"><span style="top:1%">真机</span><span style="top:34.33%">最新版 V1</span><span style="top:67.67%">MuJoCo</span></div>
+<p class="note">每任务取编号最小的验证样本，点图放大。深度统一显示 0–1.25 m，黑色无效。实例列沿用当前真机匹配色，仿真中未匹配的物体统一标为亮粉色。颜色不代表跨帧身份。</p>
+<dialog id="zoom"><img id="big" alt="同帧对照大图，点击关闭"></dialog></section>
+<section>
+<div class="flex space"><h2>单列代理指标</h2><label>物理对象 <select id="group"><option value="shared">两版共有可动对象</option><option value="dynamic">各版全部可动对象</option></select></label></div>
+<p class="note">静置和穿透用各自引擎独立测量，按轨迹求均值。最右列的可见体素 IoU 固定使用全程三视角可见点，包括背景，和物理对象筛选无关。</p>
+<div id="proxy" class="scroll"></div>
+<p id="physnote" class="note"></p>
+<p>两版均在重力下无动作静置 1.25 秒，位移小于 10 mm 且完整转角小于 5° 才算稳定。研磨任务的 13 个超限对象全是研杵，V1 12 个、MuJoCo 1 个。插板任务的 5 个超限对象都是 MuJoCo 散块。</p>
+<p class="note">试管 P023 的 tube_2 在 V1 首次静置转了 6.760°，两次复测为 1.781°、1.786°。三次轴线倾角均小于 1.8°。表中保留首次结果。</p>
+<details><summary>查看首次静置超限的 19 个对象</summary><div class="scroll" id="unstable"></div></details>
+</section>
+<section><h2>如何解读这些分数</h2>
+<p>参照 <a href="https://arxiv.org/pdf/2611.31098v2#page=16">Real2Worlds2Real 附录 D.1</a>，把静态参考视角的公式逐帧用于动作回放。真实分割来自 SAM 3，真实深度由 FoundationStereo 估计。玻璃、遮挡、漏分和合并会影响数值。分割配置间的一致性不能证明人工标注精度。</p>
+<p>使用两版已封存的动作回放状态，按每个相机实际曝光时间重新渲染。原动作哈希已核对。V1 使用 12 月 12 日合并清单中的 8 条修正摆位和 52 条原摆位，部分场景视觉审查待定或未通过。这里衡量离线重建一致性，不表示正式验收通过或策略成功率。</p>
+<details><summary>展开公式、对齐方式与限制</summary>
+<p>对完整 640 × 480 画幅计算 PSNR、SSIM、LPIPS-AlexNet。深度从校正左红外相机映射到 RGB 光线，校正光轴方向。逐相机逐帧评分，再在轨迹内等权平均视角，最后对 20 条轨迹等权平均。仿真时刻偏差大于 1 ms 的有 83 帧，顶部可切换到两版同步剔除后的结果。</p>
+<p>排除机械臂的实例标签，保留增高木台。用可见轮廓 IoU ≥ 0.5 一对一匹配，不限文本类别。深度分在真机实例有效深度像素上计算，未命中对应仿真实例的像素计零。位置分比较双方可见点云逐坐标中位数。两者均以 5 cm 为指数衰减尺度，再按真机实例数加误检数归一化。</p>
+<p>可见表面 F 取有效参考深度范围内全部可见点的双向最近邻精确率与召回率的调和均值。可见体素 IoU 用相机坐标原点固定的 1 cm 网格，不包括不可见表面，不能替代完整三维参考表面 IoU。</p>
+<p>原生引擎以 960 Hz 静置 1,200 步。穿透分对每个对象最大负接触距离 p 截断至非负后取 exp(−p / 1 mm)，V1 用首步接触报告，MuJoCo 用初态前向计算。缺少统一 PyBullet 实验与真实物体支撑标注，物理结果未按论文的场景完整度归一化，Support recall 留空。</p>
+</details></section>
+<footer>数据版本　whole_scene_three_view_v1_20261211　/　MuJoCo 4.0.1 · rack_pegs / MU_half / offset_y2　 ·　全部图表可离线阅读</footer>
+</main>
+<script>
+'use strict';
+const D=__REPORT_DATA__, el=id=>document.getElementById(id), val=id=>el(id).value;
+const tasks={shiguan:'P010',grind_solid:'G103',align:'P001'}, versions={v1:'最新版 V1',mujoco:'MuJoCo'};
+const metrics={psnr_db:'PSNR ↑',ssim:'SSIM ↑',lpips_alex:'LPIPS ↓',object_f1:'物体 F1 ↑',depth_quality:'深度质量 ↑',position_quality:'位置质量 ↑',surface_f1_1cm:'表面 F ↑',visible_voxel_iou_1cm:'可见体素 IoU ↑（代理）'};
+const fmt=(x,d=4)=>(+x).toFixed(d), signed=x=>(+x>0?'+':'')+fmt(x);
+function table(columns,rows){
+  return '<table><thead><tr>'+columns.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>';
+}
+const cells=a=>a.map(x=>'<td>'+x+'</td>').join('');
+function pair(t,v,values){
+  return '<tr>'+(v==='v1'?'<td rowspan="2">'+t+'</td>':'')+'<td class="'+v+'">'+versions[v]+'</td>'+values+'</tr>';
+}
+function scores(){
+  const rows=[], keys=Object.keys(metrics).slice(0,7), coverage=[];
+  for(const t in tasks){
+    const r=D.rows.filter(x=>x.task===t&&x.view===val('view')&&x.stage===val('stage'));
+    for(const v in versions){
+      const a=r.find(x=>x.engine===v), b=r.find(x=>x.engine!==v);
+      const numbers=keys.map(k=>{
+        const better=(+a[k]-b[k])*(k==='lpips_alex'?-1:1)>0;
+        return '<td class="'+(better?'win':'')+'">'+fmt(a[k],k==='psnr_db'?2:4)+'</td>';
+      }).join('');
+      rows.push(pair(t,v,numbers));
+    }
+    coverage.push(t+' '+Object.keys(versions).map(v=>fmt(r.find(x=>x.engine===v).pred_on_ref*100,1)+'%').join(' / '));
+  }
+  el('main').innerHTML=table(['任务','仿真版本',...keys.map(k=>metrics[k])],rows);
+  el('coverage').textContent='真机有效深度范围内的仿真深度覆盖率（V1 / MuJoCo）　'+coverage.join('　');
+}
+function plot(){
+  const t=val('task'),v=val('view'),k=val('metric'), by=x=>x.task===t&&x.view===v;
+  const sel=D.curves.filter(by),stat=D.delta.find(x=>by(x)&&x.metric===k);
+  el('curveLabel').textContent=t+'  /  '+el('view').selectedOptions[0].textContent+'  /  '+metrics[k];
+  const vals=sel.map(x=>+x[k]),hi=Math.max(...vals),lo=Math.min(...vals),pad=Math.max((hi-lo)*.12,.001);
+  const ymin=Math.max(0,lo-pad), ymax=hi+pad, w=Math.max(310,el('plot').clientWidth), h=245;
+  const X=q=>58+(w-84)*q/100, Y=y=>h-32-(h-52)*(y-ymin)/(ymax-ymin);
+  let out='';
+  for(let j=0;j<=4;j++){
+    const y=ymin+(ymax-ymin)*j/4;
+    out+='<path stroke="#dce6ec" d="M'+X(0)+' '+Y(y)+' H'+X(100)+'"/><text x="47" y="'+(Y(y)+4)+'" text-anchor="end">'+fmt(y,k==='psnr_db'?2:3)+'</text><text x="'+X(j*25)+'" y="'+(h-7)+'" text-anchor="middle">'+(j*25)+'%</text>';
+  }
+  for(const ver in versions){
+    const pts=sel.filter(x=>x.engine===ver).sort((a,b)=>a.percent-b.percent);
+    const color=ver==='v1'?'#007665':'#3f59b0';
+    out+='<polyline fill="none" stroke="'+color+'" stroke-width="2.6" stroke-dasharray="'+(ver==='v1'?'none':'7 4')+'" points="'+pts.map(x=>X(x.percent)+','+Y(x[k])).join(' ')+'"/>';
+    for(const r of pts)out+='<circle cx="'+X(r.percent)+'" cy="'+Y(r[k])+'" r="3" fill="'+color+'"><title>'+versions[ver]+' · '+r.percent+'% · '+fmt(r[k])+'</title></circle>';
+  }
+  el('plot').setAttribute('viewBox','0 0 '+w+' '+h);
+  el('plot').innerHTML='<g font-size="12" fill="#466174">'+out+'</g>';
+  const across=+stat.p025<=0&&+stat.p975>=0;
+  el('stat').textContent='V1 减 MuJoCo 的平均差为 '+signed(stat.delta_v1_minus_mujoco)+'，95% 配对区间 ['+signed(stat.p025)+', '+signed(stat.p975)+']。20 条中 V1 更优 '+stat.v1_wins+' 条，持平 '+stat.equal+' 条。'+(across?'区间包含零，优势尚不明确。':'');
+}
+function physics(){
+  const rows=[];
+  for(const t in tasks)for(const v in versions){
+    const r=D.physical.find(x=>x.task===t&&x.engine===v&&x.group===val('group'));
+    const a=D.rows.find(x=>x.task===t&&x.engine===v&&x.view==='three_equal'&&x.stage==='full');
+    rows.push(pair(t,v,cells([r.stable+' / '+r.n,fmt(r.stability*100,2)+'%',fmt(r.penetration_proxy,6),fmt(r.penetration_max_mm,3),fmt(r.rotation_max_deg,2),fmt(a.visible_voxel_iou_1cm)])));
+  }
+  el('proxy').innerHTML=table(['任务','版本','静置通过','稳定率 ↑','穿透分 ↑','最大穿透 mm','最大转角 °','可见体素 IoU ↑'],rows);
+  el('physnote').textContent=val('group')==='shared'?'按功能取双方可动对象的交集。试管任务取三管、白架和杯（P090 无杯），研磨取全部四件，插板只取两件散块。':'排除粉粒、液体、固定或受约束的构件。两版可动对象集合不同，建议同时查看共有对象。';
+  el('unstable').innerHTML=table(['任务','样本','版本','物体','位移 mm','转角 °','初始穿透 mm'],D.failures.map(r=>'<tr>'+cells([r.task,r.case,versions[r.engine],r.object,fmt(r.displacement_mm,3),fmt(r.rotation_deg,2),fmt(r.initial_penetration_mm,3)])+'</tr>'));
+}
+function sample(){
+  const key=[val('sample'),tasks[val('sample')],val('cam'),val('instant')].join('_');
+  el('panel').src='data:image/jpeg;base64,'+D.images[key];
+}
+for(const t in tasks){
+  el('task').add(new Option(t,t));el('sample').add(new Option(t+' / '+tasks[t],t));
+}
+for(const k in metrics)el('metric').add(new Option(metrics[k],k));
+el('metric').value='object_f1';
+for(const opt of Array.from(el('view').options).slice(1))el('cam').add(opt.cloneNode(true));
+el('view').onchange=()=>{scores();plot();if(val('view')!=='three_equal'){el('cam').value=val('view');sample();}};
+el('stage').onchange=scores;el('task').onchange=()=>{plot();el('sample').value=val('task');sample();};
+el('metric').onchange=plot;el('group').onchange=physics;window.onresize=plot;
+for(const id of ['cam','sample','instant'])el(id).onchange=sample;
+el('panel').onclick=()=>{el('big').src=el('panel').src;el('zoom').showModal();};
+el('panel').onkeydown=e=>{if(e.key==='Enter')el('panel').click();};
+el('zoom').onclick=()=>el('zoom').close();
+scores();plot();physics();sample();
+</script></html>

@@ -1,0 +1,15 @@
+.deps/
+.weights/
+.venv/
+build/
+*.so
+*.pyc
+__pycache__/
+logs/
+results/
+*.partial
+*.tmp
+*.o
+*.ptx
+*.cubin
+*.egg-info/
