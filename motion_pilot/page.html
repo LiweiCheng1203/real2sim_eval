@@ -1,0 +1,61 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><title>物体运动 · 观测检查</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{font:15px/1.6 system-ui,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums;margin:0;color:#173546;background:#f4f6f8}
+main{max-width:1160px;margin:0 auto;padding:32px 26px 80px}h1,h2,p{margin:0}h1{font-size:29px;letter-spacing:-.5px;margin:4px 0}h2{font-size:19px}small{font-size:13px}small,p{color:#526979}.eyebrow{font-size:12px;letter-spacing:1.5px;font-weight:700;color:#157264}.row,.items,.buttons{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.row{justify-content:space-between;gap:12px}.items{margin:18px 0;gap:12px}.items>div,article{padding:18px 20px;border-radius:13px;border:1px solid #dbe3e7;background:#fff}.items>div{flex:1;min-width:210px;padding:14px 18px}.items strong{font-size:23px;display:block}.items b{color:#087768}article{margin:15px 0}a{color:#116964;text-underline-offset:3px}
+table{width:100%;border-collapse:collapse;margin:10px 0;white-space:nowrap}td,th{padding:6px 10px;text-align:right;border-bottom:1px solid #eef1f4;font-size:14px}td:first-child,th:first-child{text-align:left}th{background:#f3f6f9;color:#4b6273;font-size:13px;font-weight:600}td:last-child{text-align:left}.scroll{overflow:auto}
+button,select{background:#f1f5f8;border:1px solid #d5dfe4;border-radius:6px;padding:5px 10px;font:inherit;color:inherit;cursor:pointer}button:hover{background:#e3eef4}#legend span{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 12px}
+.note{background:#eaf4f2;padding:10px 14px;border-left:3px solid #188473;font-size:14px;margin:12px 0}.strip{display:flex;gap:2px;align-items:center;min-width:490px}.strip label{width:92px;font-size:13px}.strip em{text-align:right;font-style:normal;width:72px}.strip div{display:flex;flex:1;gap:1px}.strip i{height:19px;flex:1;border-radius:2px;cursor:crosshair}.strip+.strip{margin-top:5px}.chart{margin:13px 0 5px;overflow:auto}svg{width:100%;display:block;min-width:515px}
+.photos{display:grid;gap:15px;grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}.photos img{width:100%;margin-top:5px;display:block;border-radius:7px}.photos a{font-size:13px}.foot{padding-top:6px}summary{cursor:pointer}details{margin:8px 0}select{max-width:100%}#readout{min-height:22px;color:#234861}#legend{margin-bottom:8px}
+@media(max-width:700px){main{padding:15px 12px}.items>div{min-width:144px;padding:9px}.items strong{font-size:17px}article{padding:12px}.items{gap:7px}h1{font-size:24px}}
+</style><main><div class="eyebrow">REAL2SIM　/　ARX2　·　观测复核　2026.12.12</div>
+<h1>物体运动中，哪些时刻真的看到了目标？</h1><p>60 条验证轨迹，91 个活跃对象，共 6,254 个对象采样时刻。同一时刻操作两件物体会计两次。</p>
+<div class=items><div>可测对象窗口<strong>59 → <b>88</b> / 91</strong></div><div>入分对象帧<strong>59.7% → <b>83.9%</b></strong></div><div>至少一个对象可测<strong>46 → <b>59</b> / 60</strong></div><div>合格且后段可见 ≥50%<strong>49 → <b>79</b> / 91</strong></div></div>
+<article><h2>沿用原门槛，只改变观测方式</h2>
+<div class=scroll><table><tr><th>任务</th><th>原窗口</th><th>优化后</th><th>入分帧数</th><th>改动</th></tr>
+<tr><td>试管</td><td>15/20</td><td>20/20</td><td>1,521 → 1,984</td><td>静置期间估计起点，持续跟踪已确认的管</td></tr>
+<tr><td>研磨</td><td>26/32</td><td>30/32</td><td>1,604 → 1,839</td><td>遮挡后按外观、尺寸与位置重新识别研钵</td></tr>
+<tr><td>插板</td><td>18/39</td><td>38/39</td><td>610 → 1,424</td><td>从初始槽位重新识别，用左右腕部补充</td></tr></table></div>
+<small>合格需有效 ≥5 帧且覆盖 ≥50%。主相机与腕部的目标位置相差超过 50 mm 时保留缺失。试管 P063 仅 69/135，若单列待核，则为 87/91。研钵 G157 和右块 P041、P058 虽有分数，最后三分之一仍无观测。</small>
+</article>
+<article><div class=row><h2>逐窗口检查</h2><div class=buttons><button id=prev>←</button><select aria-label="窗口" id=sel></select><button id=next>→</button></div></div>
+<div class=buttons style="margin:10px 0"><small>重点样本</small><div class=buttons id=short></div></div>
+<div class=note id=explain></div>
+<small id=legend><span style="background:#9eb2c3"></span>原始主视角<span style="background:#0b8777"></span>修复后主视角<span style="background:#5663bd"></span>腕部实测<span style="background:#ecedef"></span>缺测</small>
+<div class=chart id=bars></div><small>每格代表一个活跃采样时刻，按时间排列。悬停或点击格子查看详情。条带显示整窗门槛前的观测。</small>
+<div class=chart id=plot></div><small id=readout></small>
+<div class=photos id=photos></div><small id=caption></small></article>
+<article><h2>物体运动指标的适用范围</h2><p>将真机研磨位移减半作为反例，50 mm 容差下仍得 78.0%，20 mm 下得 34.5%。建议同步查看两档阈值、共同可见帧的毫米误差、缺测率与分段覆盖。视角变化会移动可见表面中位点，不能把它直接当作物体质心。</p>
+<h2 style="margin-top:18px">两版比较 · 按轨迹配对</h2>
+<p>每格依次显示 V1 和 MuJoCo。真机有观测但某版仿真缺测时，该版记作未命中。毫米误差只在三方都有观测时计算。</p>
+<div class=scroll><table><tr><th>任务</th><th>命中 @20 mm ↑</th><th>命中 @50 mm ↑</th><th>平均位移误差 mm ↓</th><th>误差差值 95% 区间</th></tr>
+<tr><td>试管</td><td>56.2% / 49.7%</td><td>78.7% / 69.2%</td><td>49.1 / 67.7</td><td>−47.8 至 +1.3</td></tr>
+<tr><td>研磨</td><td>38.0% / 24.4%</td><td>69.3% / 52.7%</td><td>46.6 / 61.6</td><td>−23.9 至 −7.7</td></tr>
+<tr><td>插板</td><td>89.1% / 70.7%</td><td>94.3% / 84.2%</td><td>12.1 / 23.0</td><td>−20.2 至 −3.1</td></tr></table></div>
+<small>区间按 V1 减 MuJoCo，整条轨迹重采样 20,000 次。仅反映这批样本的波动，未计入标定、分割和规则调试产生的系统误差。</small>
+<div class=foot><a href="paired.csv">配对区间</a>　<a href="README.md">方案和复现</a>　<a href="coverage.csv">覆盖明细</a>　<a href="windows.csv">逐窗口</a>　<a href="trajectories.csv">逐帧轨迹</a>　<a href="motion_stress.csv">反例测试</a></div></article>
+</main><script>
+const data=/*DATA*/,ids=Object.keys(data),el=x=>document.getElementById(x),s=el('sel'),names={shiguan:'试管',grind_solid:'研磨',align:'插板',left:'左块',right:'右块',tube:'工作管',mortar:'研钵',pestle:'研杵'},pal=['#ecedef','#9eb2c3','#0b8777','#5663bd']
+for(let k of ids){let r=data[k];s.add(new Option(k.split('/').map(w=>names[w]||w).join(' · ')+'　'+r.old.ref+' → '+r.strict.ref+' / '+r.strict.n,k))}
+for(let k of ['align/P025/right','align/P047/right','align/P043/left','shiguan/P012/tube','shiguan/P063/tube','grind_solid/G148/mortar']){let b=document.createElement('button');b.innerText=k.split('/')[1];b.onclick=()=>{s.value=k;show()};el('short').append(b)}
+function show(){
+const r=data[s.value],z=r.strict,ts=r.trace,ok=+z.eligible?'通过':'不足',late=z.late+'/'+z.late_n,desc=+z.truth?'成功':'失败'
+el('explain').textContent='真机'+desc+'　·　观测 '+r.old.ref+' → '+z.ref+' / '+z.n+' 帧，'+ok+'。最后三分之一 '+late+' 帧。'+({'align/P025/right':'主视角有一段深度跳变，两路相差过大时主动剔除。','align/P047/right':'右腕保留了夹爪间木块的近景。','align/P043/left':'腕部可见木块掉落，后段不假定它仍随手移动。','shiguan/P012/tube':'单张首帧深度离散过大，改用前两秒的稳定观测估计起点。','shiguan/P063/tube':'黄架移动导致多候选，覆盖率仅 51.1%，单列待核。','grind_solid/G148/mortar':'遮挡后研钵从 ID 3 换到 17，中间保留缺段。'}[s.value]||'')
+el('bars').innerHTML=''
+function hover(i){let d=ts[i];el('readout').textContent='采样 #'+d[0]+' · '+d[1]+' s　'+['缺测','主相机','腕部'][d[4]]+'　真机位移 '+(d[5]??'—')+' mm　V1 误差 '+(d[6]??'—')+' mm　MuJoCo 误差 '+(d[7]??'—')+' mm'}
+for(let [label,j] of [['原始',2],['主视角修复',3],['多视角复核',4]]){
+ let strip=document.createElement('div');strip.className='strip';strip.innerHTML='<label>'+label+'</label><div></div><em>'+ts.filter(d=>d[j]).length+' / '+ts.length+'</em>';ts.forEach((d,i)=>{let b=document.createElement('i');b.style.background=pal[d[j]?d[j]+j-2:0];if(j===4)b.style.background=pal[d[j]?d[j]+1:0];b.onclick=b.onmouseenter=()=>hover(i);strip.children[1].append(b)});el('bars').append(strip)}
+let mx=Math.max(50,...ts.flatMap(d=>d.slice(5).map(v=>v||0)));mx=Math.ceil(mx/50)*50
+let svg='<svg viewBox="0 0 990 188"><g font-size="12" fill="#415966">',Y=v=>155-125*v/mx,X=i=>47+915*i/Math.max(ts.length-1,1)
+for(let y of [0,mx/2,mx])svg+='<text x="3" y="'+(Y(y)+4)+'">'+y+'</text><path stroke="#e2e9ee" d="M44 '+Y(y)+'H975"/>'
+for(let j=5;j<8;j++){
+ const col=['#087966','#4262c0','#bc5b27'][j-5]
+ svg+='<text x="'+(50+(j-5)*210)+'" y="16" fill="'+col+'">'+['真机位移量 mm','V1 位移向量误差 mm','MuJoCo 位移向量误差 mm'][j-5]+'</text>';let last=-1
+ ts.forEach((d,i)=>{if(d[j]===null)return;let x=X(i),y=Y(d[j]);if(last===i-1&&i&&+d[0]===+ts[last][0]+1)svg+='<path stroke="'+col+'" stroke-width="2" d="M'+X(last)+' '+Y(ts[last][j])+'L'+x+' '+y+'"/>';svg+='<circle r="2.3" cx="'+x+'" cy="'+y+'" fill="'+col+'"/>';last=i})}
+svg+='<text x="46" y="179">'+ts[0][1]+' s</text><text x="968" text-anchor="end" y="179">'+ts.at(-1)[1]+' s</text></g></svg>'
+el('plot').innerHTML=svg;hover(Math.floor(ts.length/2))
+el('photos').innerHTML=r.imgs.map(([x,path])=>'<a href="'+path+'" target="_blank">'+x+'<img src="'+path+'" alt="'+x+'"></a>').join('')
+el('caption').textContent=r.imgs.length?'点击图片放大。主视角与腕部图各按自己的时刻抽样，轮廓用于核对身份。':'该窗口提供逐帧数据。'
+}
+s.onchange=show;s.value='align/P047/right';el('next').onclick=()=>{s.selectedIndex=(s.selectedIndex+1)%ids.length;show()};el('prev').onclick=()=>{s.selectedIndex=(s.selectedIndex+ids.length-1)%ids.length;show()};show()
+</script></html>
