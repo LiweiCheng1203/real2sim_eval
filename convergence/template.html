@@ -1,0 +1,55 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Real2Sim · 三任务评测定稿</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.65 system-ui,"PingFang SC",sans-serif;color:#1a3444;background:#f3f5f7;margin:0;font-variant-numeric:tabular-nums}main{max-width:1130px;margin:auto;padding:30px 25px 76px}header{border-bottom:3px solid #123c4f;padding:10px 0 20px}h1{font-size:32px;line-height:1.3;margin:6px 0 10px;letter-spacing:-.6px}h2{font-size:21px;margin:0 0 7px}h3{font-size:16px;margin:18px 0 3px}p{margin:5px 0 9px}.top{font-weight:700;letter-spacing:1px;color:#146b60}section{background:white;padding:22px 25px;margin:17px 0;border-radius:12px;border:1px solid #dde4e8}table{width:100%;white-space:nowrap;border-collapse:collapse;font-size:14px}th,td{text-align:right;padding:8px 10px;border-bottom:1px solid #e7ecef}td:first-child,th:first-child,td:nth-child(2),th:nth-child(2){text-align:left}tr:nth-child(2n) td{background:#fafbfc}th{background:#e8eef1;font-weight:600;color:#375461}.sc{overflow-x:auto;margin:12px 0}small,.muted{color:#506776;font-size:13px}.note{padding:12px 14px;background:#e9f6f3;border-left:3px solid #148073;margin:12px 0 8px}b{color:#126b61}select,button{font:inherit;background:white;color:#174450;border:1px solid #b6c8cc;padding:4px 10px;border-radius:5px;cursor:pointer}button{background:#153e4c;color:white}.line{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:12px 0}label{font-size:13px;color:#406171}label select{display:block;margin-top:3px;font-size:15px}summary{cursor:pointer;color:#245e74}details{padding:7px 0}img{max-width:100%;margin-top:14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}.metric{font-size:22px;margin-bottom:2px}.bar{background:#ecf1f3;height:10px;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:#167769}a{color:#126b61}
+@media(max-width:730px){main{padding:15px 10px}section{padding:16px 13px}h1{font-size:24px}.grid{grid-template-columns:1fr;gap:0}}
+@media print{body{background:white}section{break-inside:avoid;padding:8px}button{display:none}main{padding:0}td,th{padding:4px}}
+</style>
+<main><header><div class=top>REAL2SIM　/　ARX2　 ·　2026.12.13</div><h1>三任务评测　四个维度，六项主指标</h1>
+<p>60 条 VAL 动作分别在两版仿真中回放。另用 90 条 FIT 真机轨迹构造已知干扰，检查运动指标。两组样本分开汇报。</p></header>
+<section><h2>01　冻结主表</h2><p>门控用于检查单个场景。视觉看初始状态，物理看操作中的目标位移，语义看最终成败。保留门控未通过的样本，不合成总分。</p>
+<div class=sc id=main></div>
+<p class=muted>前三个视觉量取主相机首帧任务区域。SSIM 越高越好，RGB 误差按 0–255 计算，F1 采用双向距离 &lt;10 mm。ADE 取真机和两版共同可见时刻的位移向量平均误差。真机和仿真各自以静置位置为零点。</p>
+<div class=note>研磨和插板的目标位移误差均为 V1 较小。试管的差值区间包含 0。MuJoCo 插板 20 条全部判失败，成功复现为 0/10，单看同判率会遗漏这个问题。</div>
+<details><summary>展开逐版本分母、成功及失败复现</summary><div class=sc id=coverage></div><small>后段指按活跃采样顺序划分的最后三分之一。P090 缺接收杯，两版共同排除出试管成败分母。</small></details></section>
+<section><h2>02　哪些参数能改变判断？</h2><p>下方控件仅查询已完成的试验，不改变主表。数值以实测分布为准，不能据此证明唯一最优阈值。</p>
+<h3>目标运动　每个任务 180 组</h3><div class=line id=motion></div><div id=mResult></div>
+<small>真机两指开口取实测与指令较小值。按已记录的 75 mm 活跃区间收窄评价时段，保持身份与起点不变。每个窗口先按共同可见帧平均，再等权平均对象与轨迹。负差表示 V1 误差较小。</small>
+<div class=sc id=ci></div>
+<small>区间按整条轨迹配对重采样 20,000 次，取差值的第 2.5 与 97.5 百分位。覆盖不同的两张表不可直接比较。</small>
+<div class=grid><div><h3>静置门控　960 组</h3><div class=line id=gate></div><div id=gResult></div><small>1.25 秒末态相对初态，功能转角考虑轴对称性。检查初始穿透与关键物体清单，未认证全程穿模。初始穿透从 1 收紧至 0.5 mm 后通过数排序翻转。</small></div>
+<div><h3>表面 F1　17 档容差</h3><div class=line id=vision></div><div id=vResult></div><small>两个相邻真机采样看短时重复性，Z 方向平移 30 mm 检验识别错位的能力。20 mm 时 93/120 个仿真场景得分至少 95%。</small></div></div></section>
+<section><h2>03　为什么运动只留一个主指标？</h2>
+<p>把真机测得的位移缩短一半，分别计算平均位移误差和两档命中率。两批数据都显示，较宽容差会高估研磨表现。20 mm 也容易受可见表面变化影响。</p>
+<div class=sc id=ctrl></div><small>上述反例没有更改仿真。FIT 中 133/140 个活跃对象窗口达标，VAL 中 88/91 个达标。20、50 mm 命中率保留供排错。运动 ADE 是可见表面响应的代理，不能证明真实质量、摩擦或接触力准确。</small>
+<h3>非目标扰动只触发复核</h3><p>120 个固定物体窗口中，83 个至少出现一次超过 20 mm 的表观位移。固定架遮挡与真实飞出场景的接液杯可对照查看。</p>
+<details><summary>查看固定物体假位移和接液杯真实移动</summary><img src="data:image/jpeg;base64,/*photo*/" alt="遮挡假位移与真实位移对照"></details></section>
+<section><h2>04　成败与逐条复核</h2>
+<p>试管需收液至少 80% 且稳定入架。研磨需有效运动至少 0.15 s、路径至少 35 mm、入盘至少 50%。插板要求两块均落座。研磨若增加归杵，6 个仿真结果变化，两版同判都变为 15/20。此处沿用研磨与转移目标。</p>
+<div id=filters class=line></div><div class=sc id=details></div><small>同一条动作在两版内分别计一条记录。— 表示无可评分观测或无法判定。当前规则针对这批 ARX2 桌面任务，两个引擎的底层事件提取有差异。</small></section>
+</main>
+<script>
+const d=/*data*/, $=id=>document.getElementById(id),tasks={shiguan:'试管',grind_solid:'研磨',align:'插板'},pct=x=>(100*x).toFixed(1)+'%',f=x=>Number(x).toFixed(1);
+function table(id,h,rows){$(id).innerHTML='<table><thead><tr>'+h.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+function select(parent,id,label,vs,v){let l=document.createElement('label');l.textContent=label;let s=document.createElement('select');s.id=id;for(let x of vs)s.add(new Option(tasks[x]||x,x));s.value=v;s.onchange=update;l.append(s);$(parent).append(l)}
+function options(a,k){return [...new Set(a.map(r=>r[k]))].sort((a,b)=>a-b)}
+table('main',['任务','版本','门控 ↑','SSIM ↑','RGB MAE ↓','表面 F1 ↑','ADE mm ↓','同判 ↑'],d.scores.map(r=>[tasks[r.task],r.version,r.gate_pass_n+'/20',(+r.roi_ssim).toFixed(3),f(r.rgb_mae),pct(r.surface_f1_10mm),f(r.target_motion_ade_mm),r.semantic_match_n+'/'+r.semantic_n]))
+table('coverage',['任务','版本','达标窗口','后段≥一半','真机入分帧','三方可见帧','成功复现','失败复现'],d.scores.map(r=>[tasks[r.task],r.version,r.eligible_objects+'/'+r.active_objects,r.late_half_objects+'/'+r.active_objects,r.admitted_real_frames+'/'+r.active_frames,r.paired_frames+'/'+r.active_frames,r.success_match_n+'/'+r.real_success_n,r.failure_match_n+'/'+r.real_failure_n]))
+const grid=d.motion.filter(r=>r.mode=='grid'),keys=Object.keys(tasks)
+select('motion','t','任务',keys,'grind_solid')
+for(let [k,l,v] of [['grip','夹爪开口 < mm',75],['min_frames','至少几帧',5],['ref_pct','有效覆盖 ≥ %',50],['late_pct','后段覆盖 ≥ %',0]])select('motion',k,l,options(grid,k),v)
+for(let [k,l,v] of [['drift_lt_mm','位移 < mm',10],['angle_lt_deg','转角 < °',5],['penetration_le_mm','穿透 ≤ mm',1]])select('gate',k,l,options(d.gate,k),v)
+select('vision','tau_mm','近邻距离 < mm',options(d.vision,'tau_mm'),10)
+select('filters','one','任务',keys,'shiguan');select('filters','group','真机结果',['全部','成功','失败'],'全部')
+table('ci',['冻结参数','V1 / MuJoCo mm','平均差 mm','95% 区间 mm','三方共同帧'],d.motion.filter(r=>r.mode=='main').map(r=>[tasks[r.task],f(r.V1)+' / '+f(r.MJ),f(r.diff),f(r.lo)+' 至 '+f(r.hi),r.frames]))
+table('ctrl',['任务','数据','位移减半后 ADE mm','命中 @20','命中 @50'],d.ctrl.filter(r=>r.trial=='half').map(r=>[tasks[r.task],r.split.toUpperCase(),f(r.ade),pct(r.hit20),pct(r.hit50)]))
+function update(){
+ const match=(r,k)=>k.every(j=>+r[j]===+$(j).value);
+ let m=grid.find(r=>r.task===$('t').value&&match(r,['grip','min_frames','ref_pct','late_pct']));
+ $('mResult').innerHTML='<div class=note><b>V1 '+f(m.V1)+' mm　/　MuJoCo '+f(m.MJ)+' mm</b>　差 '+f(m.diff)+' mm　·　'+m.cases+' 条轨迹，'+m.objects+' 个对象，'+m.frames+' 个共同采样时刻</div>';
+ let a=d.gate.filter(r=>match(r,['drift_lt_mm','angle_lt_deg','penetration_le_mm']));$('gResult').innerHTML=a.map(r=>'<p>'+(r.version=='v1'?'V1':'MuJoCo')+'　<b>'+r.passed+' / 60</b></p><div class=bar><i style="width:'+pct(r.passed/60)+'"></i></div>').join('')+'<br>';
+ let v=d.vision.find(r=>r.task=='all'&&match(r,['tau_mm']));$('vResult').innerHTML='<p>真机短时重复　<b>'+pct(v.repeat)+'</b>　<br>真机 Z 偏移 30 mm　<b>'+pct(v.z30)+'</b><br>仿真得分 ≥95%　<b>'+v.saturation_n_ge95+' / 120</b></p>';
+ const outcome=x=>x===''?'—':+x?'成功':'失败';
+ table('details',['轨迹','版本','门控','可测目标','ADE mm','真机','仿真'],d.cases.filter(r=>r.task===$('one').value&&($('group').value=='全部'||$('group').value==outcome(r.truth))).sort((a,b)=>a.case.localeCompare(b.case)).map(r=>[r.case,r.version,+r.gate?'通过':'复查',r.paired_objects,r.target_ade_mm===''?'—':f(r.target_ade_mm),outcome(r.truth),outcome(r.sim)]))
+}
+update()
+</script></html>
