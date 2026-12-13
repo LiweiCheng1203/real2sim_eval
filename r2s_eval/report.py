@@ -1,0 +1,259 @@
+"""Self-contained, local HTML. The page has no remote resources."""
+
+from html import escape
+
+from .score import LOWER, METRICS
+
+NAMES = {"align": "插板", "grind_solid": "研磨", "shiguan": "试管"}
+TITLES = {
+    "gate_pass_rate": "静态门控",
+    "psnr_db": "PSNR · dB",
+    "ssim": "SSIM",
+    "lpips_alex": "LPIPS",
+    "object_f1": "实例 F1",
+    "roi_ssim": "区域 SSIM",
+    "rgb_mae": "RGB MAE",
+    "surface_f1_10mm": "表面 F1",
+    "tcp_mm": "TCP",
+    "width_mm": "开度变化",
+    "target_motion_ade_mm": "物体 ADE",
+    "outcome_agreement": "终局同判",
+}
+CSS = """
+*{box-sizing:border-box}body{margin:0;color:#172e43;background:#f3f6f9;font:15px/1.55 system-ui,"PingFang SC",sans-serif}
+main{max-width:1240px;margin:auto;padding:35px 24px}header{color:#f5fbff;background:#112d44;padding:28px;border-radius:14px}
+header small{color:#9edbd3;letter-spacing:.1em}h1{font-size:29px;letter-spacing:.03em;margin:4px 0 12px}
+nav{display:flex;gap:22px;flex-wrap:wrap;margin:20px 3px}a{color:#146462;text-decoration:none}
+nav a{font-weight:650}section{margin:16px 0;padding:20px 23px;background:white;border:1px solid #dbe5ed;border-radius:13px}
+h2{font-size:19px;margin:0 0 8px}p{margin:7px 0 13px;color:#51697c}.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
+th,td{text-align:right;padding:8px 10px;border-bottom:1px solid #e6ecf1}td:first-child,th:first-child{text-align:left}
+th{background:#edf3f7;color:#40596b;font-weight:600}tr:hover td{background:#edf8f6}
+.win{color:#00665d;background:#e6f6f0;font-weight:bold}.bad{color:#a33911;background:#fff2e9}
+summary{cursor:pointer;color:#125857;font-weight:650;padding:11px 3px}details{margin-top:6px}
+small,footer{color:#536d81}td[colspan]{text-align:left}label{margin-right:16px}input{padding:7px;border:1px solid #b6cad4;border-radius:4px}
+@media(max-width:680px){main{padding:12px}header,section{padding:15px}h1{font-size:23px}nav{gap:12px}}
+"""
+
+
+def fmt(value, digits=4):
+    return "—" if value is None else f"{value:.{digits}f}"
+
+
+def ratio(r, a, b):
+    return f"{r[a]}/{r[b]}" if r[b] else "—"
+
+
+def table(header, rows):
+    def tr(row, tag):
+        html = ""
+        for item in row:
+            value, style = item if isinstance(item, tuple) else (item, "")
+            html += f'<{tag} class="{style}">{escape(str(value))}</{tag}>'
+        return "<tr>" + html + "</tr>"
+
+    return (
+        '<div class="scroll"><table><thead>'
+        + tr(header, "th")
+        + "</thead><tbody>"
+        + "".join(tr(r, "td") for r in rows)
+        + "</tbody></table></div>"
+    )
+
+
+def section(title, note, body):
+    return f"<section><h2>{escape(title)}</h2><p>{escape(note)}</p>{body}</section>"
+
+
+def render(data, cfg):
+    rows, cases = data["scorecard"], data["cases"]
+    n = sum(r["case_n"] for r in rows[::2])
+    out = [
+        f"""<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Real2Sim · 配对评测</title><style>{CSS}</style><main><header>
+<small>{escape(cfg["id"])}　 /　 VAL</small><h1>同一条真实动作，两版仿真表现</h1>
+{n} 条成对轨迹　 ·　 {len(data["views"])} 路视频　 ·　 {sum(r["frames"] for r in rows):,} 帧　 ·　 12 项分列
+</header><nav><a href="#cases">查询逐条结果</a><a href="#ci">配对差与区间</a>
+<a href="scorecard.csv">汇总 CSV</a><a href="views.csv">分视角</a><a href="objects.csv">目标轨迹</a>
+<a href="protocol.json">评测协议</a></nav>"""
+    ]
+
+    def identify(r):
+        return [NAMES[r["task"]], r["version"]]
+
+    out.append(
+        section(
+            "01　静态门控",
+            "逐场景检查关键物体清单、初始穿透和无动作静置 1.25 s 后的位移与功能转角。未通过的轨迹仍参与研究对比。",
+            table(
+                ["任务", "版本", "通过", "通过率", "未通过的场景"],
+                [
+                    [
+                        *identify(r),
+                        ratio(r, "gate_pass_n", "case_n"),
+                        f"{r['gate_pass_rate']:.0%}",
+                        "、".join(
+                            x["case"] for x in cases if not x["gate_pass"] and identify(x) == identify(r)
+                        )
+                        or "无",
+                    ]
+                    for r in rows
+                ],
+            ),
+        )
+    )
+
+    def comparisons(fields):
+        body = []
+        for i, r in enumerate(rows):
+            other = rows[i ^ 1]
+            values = []
+            for k in fields:
+                v, w = r[k], other[k]
+                win = v is not None and w is not None and (v < w if k in LOWER else v > w)
+                values.append(
+                    (fmt(v, 2 if k.endswith(("_mm", "_db", "_mae")) else 4), "win" if win else "")
+                )
+            body.append([*identify(r), *values])
+        return table(
+            ["任务", "版本", *[TITLES[k] + (" ↓" if k in LOWER else " ↑") for k in fields]], body
+        )
+
+    out.append(
+        section(
+            "02　视觉与可见几何",
+            "前三项与实例 F1 使用全程三视角等权平均。后三项使用主视角首帧任务区域，表面 F1 的距离阈值为 10 mm。绿色表示同任务均值更优，统计区间见下方。",
+            comparisons(list(METRICS)[1:8]),
+        )
+    )
+    out.append(
+        section(
+            "03　物理响应 · mm",
+            "TCP 与夹爪按活动臂等权。目标物体按真机与两版仿真共同可见时刻计算位移误差，先平均物体再平均轨迹。",
+            comparisons(list(METRICS)[8:11])
+            + "<details open><summary>物体与时间覆盖</summary>"
+            + table(
+                [
+                    "任务",
+                    "版本",
+                    "有效臂",
+                    "ADE 轨迹",
+                    "合格/活动物体",
+                    "合格真机/全部活动帧",
+                    "本版可见",
+                    "三方共同帧",
+                ],
+                [
+                    [
+                        *identify(r),
+                        f"{r['active_arms']}/{2 * r['case_n']}",
+                        ratio(r, "motion_cases", "case_n"),
+                        ratio(r, "eligible_objects", "active_objects"),
+                        ratio(r, "admitted_real_frames", "active_frames"),
+                        r["sim_observed_n"],
+                        r["paired_frames"],
+                    ]
+                    for r in rows
+                ],
+            )
+            + "</details>",
+        )
+    )
+    out.append(
+        section(
+            "04　终局语义",
+            "两版都能判定才计分。分别展示真机成功和失败时的复现情况，避免把总同判率当成任务成功率。",
+            table(
+                ["任务", "版本", "同判率 ↑", "同判", "真机成功时", "真机失败时", "配对不可判"],
+                [
+                    [
+                        *identify(r),
+                        "—" if r["outcome_agreement"] is None else f"{r['outcome_agreement']:.1%}",
+                        ratio(r, "semantic_match_n", "semantic_n"),
+                        ratio(r, "success_match_n", "real_success_n"),
+                        ratio(r, "failure_match_n", "real_failure_n"),
+                        r["semantic_unscored"],
+                    ]
+                    for r in rows
+                ],
+            ),
+        )
+    )
+    out.append(
+        '<section id="cases"><h2>逐条核对</h2><p>横向滚动查看更多列。破折号表示缺少可比较的数据。</p>'
+        '<label>筛选 <input id="search" type="search" placeholder="P090、研磨、MuJoCo"></label>'
+        '<a href="cases.csv">完整逐条表</a>'
+    )
+    labels = {True: "成功", False: "失败", None: "—"}
+    body = []
+    for r in cases:
+        state = r["outcome_agreement"]
+        note = r["semantic_reason"] or ("一致" if state else "不一致")
+        body.append(
+            [
+                r["case"],
+                *identify(r),
+                (r["gate_failures"] or "通过", "" if r["gate_pass"] else "bad"),
+                labels[r["real_success"]],
+                labels[r["sim_success"]],
+                (note, "" if state else "bad"),
+                fmt(r["target_motion_ade_mm"], 2),
+                r["paired_frames"],
+                fmt(r["tcp_mm"], 2),
+                fmt(r["width_mm"], 2),
+                *[fmt(r[k]) for k in list(METRICS)[1:8]],
+            ]
+        )
+    out.append(
+        table(
+            [
+                "轨迹",
+                "任务",
+                "版本",
+                "门控",
+                "真机",
+                "仿真",
+                "同判",
+                "ADE",
+                "共同帧",
+                "TCP",
+                "开度变化",
+                *[TITLES[k] for k in list(METRICS)[1:8]],
+            ],
+            body,
+        )
+        + "</section>"
+    )
+    out.append(
+        '<section id="ci"><h2>配对差 · V1 减 MuJoCo</h2><p>各任务内部按轨迹对重抽样 '
+        + f"{cfg['bootstrap']['replicates']:,} 次。区间反映轨迹抽样波动，未计入测量偏差和多重比较。比例按 0–1 表示。</p>"
+    )
+    for task in cfg["tasks"]:
+        deltas = [r for r in data["paired_ci"] if r["task"] == task]
+        out.append(
+            "<details><summary>"
+            + NAMES[task]
+            + "</summary>"
+            + table(
+                ["指标", "优向", "对数", "差值", "95% 下界", "95% 上界"],
+                [
+                    [
+                        TITLES[r["metric"]],
+                        "低" if r["better"] == "lower" else "高",
+                        r["n"],
+                        fmt(r["v1_minus_mujoco"]),
+                        fmt(r["ci_low"]),
+                        fmt(r["ci_high"]),
+                    ]
+                    for r in deltas
+                ],
+            )
+            + "</details>"
+        )
+    out.append("""</section><footer>真机深度与实例为模型估计。当前验证集参与过调参，仅用于这批轨迹上的配对诊断。</footer>
+<script>document.getElementById('search').oninput=function(){
+const term=this.value.trim().toLowerCase()
+for (const row of document.querySelectorAll('#cases tbody tr')) row.hidden=!row.textContent.toLowerCase().includes(term)
+}</script></main></html>""")
+    return "\n".join(out) + "\n"

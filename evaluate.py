@@ -15,7 +15,7 @@ torch.backends.cuda.matmul.allow_tf32=False
 VERSIONS=('v1','mujoco')
 TASKS=('align','grind_solid','shiguan')
 FIELDS=['frame','exposure_ms','sim_minus_rgb_ms','psnr_db','ssim','lpips_alex','n_ref','n_sim','tp','object_f1','depth_quality','position_quality','surface_precision','surface_recall','surface_f1_1cm','visible_voxel_iou_1cm','valid_ref','valid_pred_on_ref','recall_hits','precision_hits','voxels_ref','voxels_pred','voxels_common']
-RESULT=BASE/'results'/'streams'
+RESULT=Path(os.environ.get('R2S_LEDGER_ROOT', BASE/'results'))/'streams'
 def cases():
     for task in TASKS:
         ids=sorted(p.name for p in (DATA/'raw'/task/'val').glob('*') if p.is_dir())

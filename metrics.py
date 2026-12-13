@@ -81,9 +81,9 @@ def surface_stats(counts):
 
 class Visual:
     """Per-image TorchMetrics, following 3DGRUT, using D.1's AlexNet backbone."""
-    def __init__(self):
+    def __init__(self,device='cuda'):
         from torchmetrics.functional.image.lpips import _NoTrainLpips
-        self.alex=_NoTrainLpips(net='alex').cuda().eval()
+        self.alex=_NoTrainLpips(net='alex').to(device).eval()
     def __call__(self,imgs):
         import torch
         from torchmetrics.functional.image import peak_signal_noise_ratio,structural_similarity_index_measure

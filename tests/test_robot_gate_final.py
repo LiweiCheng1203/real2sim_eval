@@ -1,0 +1,128 @@
+"""Synthetic CPU checks for initialization, response and final-task agreement."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from r2s_eval import gate, robot, semantic
+
+
+class GateTest(unittest.TestCase):
+    def test_independent_worst_bodies_and_inclusive_penetration(self):
+        cfg = dict(translation_mm=10, rotation_deg=5, penetration_mm=1)
+        bodies = {
+            "pestle": dict(
+                displacement_mm=10, functional_angle_deg=0.5, rotation_deg=43, initial_penetration_mm=1
+            ),
+            "mortar": dict(
+                displacement_mm=0, functional_angle_deg=5, rotation_deg=5, initial_penetration_mm=0
+            ),
+        }
+        row = gate.static_checks(bodies, cfg)
+        self.assertEqual(set(row["failures"]), {"mortar:rotation", "pestle:displacement"})
+        self.assertEqual(row["position_mm_max"], 10)
+        self.assertEqual(row["functional_angle_deg_max"], 5)
+        self.assertEqual(row["penetration_mm_max"], 1)
+        bodies["pestle"]["initial_penetration_mm"] = 1.001
+        self.assertIn("pestle:penetration", gate.static_checks(bodies, cfg)["failures"])
+        bodies["pestle"]["displacement_mm"] = float("nan")
+        with self.assertRaises(ValueError):
+            gate.static_checks(bodies, cfg)
+
+    def test_reviewed_no_beaker_exception_and_rendered_consistency(self):
+        ids = "white_rack|yellow_rack|platform|tube_1|tube_2|tube_5|cup|orange_bottle"
+        row = dict(task="shiguan", case="P090", engine="v1", inventory=ids, rendered=ids)
+        self.assertEqual(gate.inventory_failures(row), ["extra:cup"])
+        row["case"] = "P010"
+        self.assertEqual(gate.inventory_failures(row), [])
+        row["inventory"] = ids.replace("cup|", "")
+        with self.assertRaises(ValueError):
+            gate.inventory_failures(row)
+
+
+def trace():
+    data = {}
+    for side in ("left", "right"):
+        data[side + "_time"] = np.arange(4) / 30
+        data[side + "_elapsed"] = np.array([False, True, True, True])
+        data[side + "_real_open"] = np.array([70.0, 70.0, 75.0, 80.0])
+        data[side + "_cmd_open"] = np.array([65.0, 80.0, 75.0, 60.0 if side == "right" else 80.0])
+        tcp = np.zeros((4, 4, 3))
+        tcp[1:, 1] = [3.0, 4.0, 0.0] if side == "left" else [2.0, 6.0, 3.0]
+        tcp[2, 1] = 1000  # At exactly 75 mm the sample is outside both windows.
+        data[side + "_tcp"] = tcp
+        width = np.zeros((4, 4))
+        width[:, 0] = [0.0, 0.0, 5.0, 10.0]
+        width[:, 1] = [0.0, -2.0, 1000.0, 4.0]
+        width[:, 2] = width[:, 0]
+        data[side + "_width"] = width
+    return data
+
+
+class RobotTest(unittest.TestCase):
+    def test_window_and_equal_arm_weight(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "framework_20261212/phys_extra/traces/align"
+            directory.mkdir(parents=True)
+            np.savez(directory / "P001.npz", **trace())
+            v1, mj = robot.evaluate(Path(tmp), {"active_width_mm": 75})
+            self.assertEqual((v1["active_samples"], v1["active_arms"]), (3, 2))
+            self.assertEqual(v1["tcp_mm"], (5 + 7) / 2)
+            self.assertEqual(v1["width_mm"], (2 + (2 + 6) / 2) / 2)
+            self.assertEqual((mj["tcp_mm"], mj["width_mm"]), (0, 0))
+            for row in robot.evaluate(Path(tmp), {"active_width_mm": 60}):
+                self.assertEqual(row["active_arms"], 0)
+                self.assertIsNone(row["tcp_mm"])
+                self.assertIsNone(row["width_mm"])
+
+    def test_bad_time_or_origin(self):
+        for key in ("left_time", "left_tcp"):
+            t = trace()
+            t[key][0] = 1
+            with self.assertRaises(ValueError):
+                robot.arm_errors(t, "left", 75)
+
+
+class SemanticTest(unittest.TestCase):
+    cfg = dict(received_pct=80, duration_s=0.15, path_mm=35, tray_pct=50, seat_count=2)
+
+    def test_same_outer_rules(self):
+        grind = dict(grind_s=0.15, grind_m=0.035, tray_fraction=0.5, pestle_return=False)
+        self.assertTrue(semantic.success("grind_solid", grind, self.cfg))
+        for k in ("grind_s", "grind_m", "tray_fraction"):
+            self.assertFalse(semantic.success("grind_solid", {**grind, k: grind[k] * 0.99}, self.cfg))
+        tube = dict(received_fraction=0.80, seated=True)
+        self.assertTrue(semantic.success("shiguan", tube, self.cfg))
+        self.assertFalse(semantic.success("shiguan", {**tube, "seated": False}, self.cfg))
+        for n in (0, 1, 2):
+            self.assertEqual(semantic.success("align", {"seat_count": n}, self.cfg), n == 2)
+
+    def test_unknown_does_not_become_failure_or_bias_one_side(self):
+        known = dict(
+            task="shiguan",
+            case="P090",
+            version="V1",
+            action_sha256="d" * 64,
+            real_success=False,
+            native=True,
+            undetermined_reason="",
+            features=dict(received_fraction=0.0, seated=True),
+        )
+        unknown = dict(known, version="MuJoCo", native=None, undetermined_reason="no_beaker")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "framework_20261212/semantics/semantic_inputs.json"
+            path.parent.mkdir(parents=True)
+            path.write_text(json.dumps({"cases": [known, unknown]}))
+            a, b = semantic.evaluate(Path(tmp), self.cfg)
+            self.assertFalse(a["sim_success"])  # event features override native=True
+            self.assertIsNone(b["sim_success"])
+            for row in (a, b):
+                self.assertIsNone(row["outcome_agreement"])
+                self.assertIn("no_beaker", row["semantic_reason"])
+            unknown["action_sha256"] = "e" * 64
+            path.write_text(json.dumps({"cases": [known, unknown]}))
+            with self.assertRaises(ValueError):
+                semantic.evaluate(Path(tmp), self.cfg)

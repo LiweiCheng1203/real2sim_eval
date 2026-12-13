@@ -93,6 +93,8 @@ def build_inputs(root, rr):
                             peak_mm_mujoco=z["peak_displacement_mm"] if e=="mujoco" else ""))
     assert not orig and not mj and len(objects)==739
     write("gate_objects.csv",objects)
+    if rr is None:  # Static feature extraction only, independent of interaction probes.
+        return
     probes = []
     trials = defaultdict(list)
     for r in read(rr/"trials.csv"):

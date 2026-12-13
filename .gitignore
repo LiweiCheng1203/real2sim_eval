@@ -13,3 +13,9 @@ results/
 *.ptx
 *.cubin
 *.egg-info/
+
+runs/
+.r2s-*/
+.ruff_cache/
+dist/
+runs-rebuild.*/

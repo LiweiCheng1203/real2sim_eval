@@ -69,11 +69,16 @@ def collect():
     rev = read(ptr)
     merged = S / "POLICY_ROLLOUT_V1_MERGED_FIT_VAL_20261212.json"
     v1 = read(merged)
-    assert (
-        sha(Path(rev["runtime"]).parent / "RELEASE.json")
-        == rev["manifest_sha256"]
-        == v1["original_four_task_release_sha256"]
-    )
+    # The December 12 admission-rule update moved the original RELEASE
+    # into archive/. Never replace a frozen release by its newer namesake.
+    runtime = Path(rev["runtime"]).parent
+    pinned = v1["original_four_task_release_sha256"]
+    if rev["manifest_sha256"] != pinned:
+        raise ValueError("Scene pointer and merged validation receipts disagree")
+    candidates = [runtime / "RELEASE.json", *sorted(runtime.glob("archive/*/RELEASE.json"))]
+    release = next((p for p in candidates if p.is_file() and sha(p) == pinned), None)
+    if release is None:
+        raise ValueError(f"Missing release {pinned} under {runtime}")
     assert rev["revision"] == "whole_scene_three_view_v1_20261211"
     truth = D / "index/real_outcomes.json"
     real = table(
@@ -88,6 +93,7 @@ def collect():
     source_files = [
         truth,
         ptr,
+        release,
         merged,
         H / "src/terminal.py",
         G / "src/simulate.py",

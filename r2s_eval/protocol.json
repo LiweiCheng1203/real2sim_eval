@@ -1,0 +1,66 @@
+{
+  "id": "ARX2-Real2Sim-v1.0",
+  "tasks": [
+    "shiguan",
+    "grind_solid",
+    "align"
+  ],
+  "versions": [
+    "V1",
+    "MuJoCo"
+  ],
+  "gate": {
+    "seconds": 1.25,
+    "translation_mm": 10,
+    "rotation_deg": 5,
+    "penetration_mm": 1
+  },
+  "visual": {
+    "views": [
+      "base_0",
+      "left_wrist_0",
+      "right_wrist_0"
+    ],
+    "surface_mm": 10,
+    "roi_support": "ids"
+  },
+  "robot": {
+    "active_width_mm": 75
+  },
+  "motion": {
+    "sample_rate_hz": 5,
+    "min_command_or_live_width_lt_mm": 75,
+    "min_valid_frames": 5,
+    "min_real_fraction": 0.5,
+    "source": "strict",
+    "targets": {
+      "shiguan": [
+        "tube"
+      ],
+      "grind_solid": [
+        "mortar",
+        "pestle"
+      ],
+      "align": [
+        "left",
+        "right"
+      ]
+    },
+    "wrist_distance_lt_mm": 45,
+    "wrist_time_le_ms": 20,
+    "max_camera_disagreement_mm": 50,
+    "require_same_times_for_both_versions": true,
+    "diagnostic_last_third_min_real_fraction": 0.5
+  },
+  "semantic": {
+    "received_pct": 80,
+    "duration_s": 0.15,
+    "path_mm": 35,
+    "tray_pct": 50,
+    "seat_count": 2
+  },
+  "bootstrap": {
+    "replicates": 20000,
+    "seed": 20261213
+  }
+}
