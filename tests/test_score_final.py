@@ -11,11 +11,11 @@ from r2s_eval import inputs, score
 class IntegrationRules(unittest.TestCase):
     def setUp(self):
         self.cfg = inputs.read_json(inputs.PROTOCOL)
-        self.keys = {("shiguan", "P001"): "abc"}
+        self.keys = {("shiguan", "example-a"): "abc"}
         self.rows = [
             dict(
                 task="shiguan",
-                case="P001",
+                case="example-a",
                 version=v,
                 gate_action_sha256="abc",
                 visual_action_sha256="abc",
@@ -26,7 +26,7 @@ class IntegrationRules(unittest.TestCase):
         self.objects = [
             dict(
                 task="shiguan",
-                case="P001",
+                case="example-a",
                 object="tube",
                 eligible=False,
                 n_active=4,
@@ -83,14 +83,14 @@ class IntegrationRules(unittest.TestCase):
     def test_locked_input_detects_change(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for rel in inputs.read_json(inputs.LOCK)["sha256"]:
+            for rel in inputs.required_files({"shiguan": ["example-a"]}, self.cfg):
                 p = root / rel
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_bytes(b"x")
             lock = root / "test.json"
             inputs.save_json(lock, inputs.snapshot(root, self.cfg))
             inputs.verify(root, self.cfg, lock)
-            (root / inputs.FRAMEWORK / "surfaces.csv").write_bytes(b"y")
+            (root / inputs.OBSERVATIONS / "surfaces.csv").write_bytes(b"y")
             with self.assertRaisesRegex(ValueError, "surfaces.csv"):
                 inputs.verify(root, self.cfg, lock)
 

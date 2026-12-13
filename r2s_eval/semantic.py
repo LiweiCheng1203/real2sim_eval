@@ -1,4 +1,4 @@
-"""Replay-level outcome agreement on common support, using archived event features."""
+"""Replay-level outcome agreement on common support, using task event features."""
 
 import json
 import math
@@ -14,7 +14,7 @@ def _number(value, upper=math.inf):
 
 
 def success(task: str, features: dict, cfg: dict) -> bool:
-    """Core predicates. Sensor-specific extraction is in framework/semantics/semantic.py."""
+    """Apply a common task definition to either simulation's event features."""
     if task == "shiguan":
         received = _number(features["received_fraction"], 1)
         if type(features["seated"]) is not bool:
@@ -45,7 +45,7 @@ def success(task: str, features: dict, cfg: dict) -> bool:
 
 def evaluate(root: Path, cfg: dict) -> list[dict]:
     """Retain known single-version outcomes but score only jointly decidable pairs."""
-    path = root / "framework_20261212/semantics/semantic_inputs.json"
+    path = root / "observations/semantics/semantic_inputs.json"
     records = json.loads(path.read_text(encoding="utf-8"))["cases"]
     if not records:
         raise ValueError(f"{path}: missing semantic records")
@@ -75,10 +75,9 @@ def evaluate(root: Path, cfg: dict) -> list[dict]:
         labels, reasons = {}, []
         for version in _VERSIONS:
             row = pair[version]
-            reason = row["undetermined_reason"]
-            # Never reuse the engine's own success verdict for a scored case.
-            if not isinstance(reason, str) or (row["native"] is None) != bool(reason):
-                raise ValueError(f"{task}/{case}/{version}: inconsistent availability")
+            reason = row.get("undetermined_reason")
+            if not isinstance(reason, str) or (reason and not reason.strip()):
+                raise ValueError(f"{task}/{case}/{version}: invalid undetermined_reason")
             if reason:
                 labels[version] = None
                 reasons.append(f"{version}/{reason}")

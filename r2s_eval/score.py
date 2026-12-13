@@ -168,7 +168,7 @@ def calculate(root, protocol, lock):
         or protocol["gate"]["seconds"] != 1.25
         or protocol["robot"]["active_width_mm"] != protocol["motion"]["min_command_or_live_width_lt_mm"]
     ):
-        raise ValueError("Protocol incompatible with archived versions, hold time or active windows")
+        raise ValueError("Protocol incompatible with input versions, hold time or active windows")
     episodes = inputs.actions(root, lock["cases"])
     images, views = visual.evaluate(root, protocol["visual"])
     objects = motion.evaluate(root, protocol["motion"])
@@ -180,7 +180,7 @@ def calculate(root, protocol, lock):
     }
     cases = join(episodes, protocol, components, objects)
     scores, ci = [], []
-    for task in protocol["tasks"]:
+    for task in lock["cases"]:
         groups = []
         for version in protocol["versions"]:
             rows = [r for r in cases if r["task"] == task and r["version"] == version]

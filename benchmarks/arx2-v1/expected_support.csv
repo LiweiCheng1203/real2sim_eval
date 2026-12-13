@@ -1,7 +1,0 @@
-task,version,gate_pass_n,case_n,active_objects,eligible_objects,late_half_objects,active_frames,admitted_real_frames,paired_frames,sim_observed_n,motion_cases,semantic_match_n,semantic_n,semantic_unscored,success_match_n,real_success_n,failure_match_n,real_failure_n
-shiguan,V1,19,20,20,20,19,2261,1984,1965,1977,20,14,19,1,6,10,8,9
-shiguan,MuJoCo,20,20,20,20,19,2261,1984,1965,1969,20,15,19,1,6,10,9,9
-grind_solid,V1,20,20,32,30,29,2291,1839,1527,1692,19,18,20,0,9,10,9,10
-grind_solid,MuJoCo,20,20,32,30,29,2291,1839,1527,1569,19,16,20,0,7,10,9,10
-align,V1,20,20,39,38,31,1702,1424,1267,1397,20,14,20,0,5,10,9,10
-align,MuJoCo,15,20,39,38,31,1702,1424,1267,1284,20,10,20,0,0,10,10,10

@@ -1,69 +1,64 @@
-# Real2Sim 评测 · ARX2 v1.0
+# Real2Sim Eval
 
-在同一批真机动作上比较 V1 和 MuJoCo。覆盖 shiguan、grind_solid、align 各 20 条 VAL，输出 4 个维度、12 项指标。**各项保留原单位，不合成总分。** 本次口径由 [protocol.json](r2s_eval/protocol.json) 和 [评分入口](r2s_eval/score.py) 定义。
+用相同的真机动作对比两版仿真。按轨迹配对，分别报告初始化、画面、物体运动与任务终局的差异。**4 个维度，12 项指标**，保留原始单位、可测样本数与配对置信区间。
 
-## 直接运行
+当前协议适配 ARX2 双臂的试管、研磨和插板任务。也可以独立使用[视觉计算接口](docs/pixels.md)，给任意来源的 RGB、实例图和已配准深度打分。
 
-在 pro5000 运行下列命令。离线包解压后在包内根目录运行第二行即可。快速复算需要 Python 3.10+ 和 NumPy 1.24 至 2.x，服务器自带的 python3 可用。
+## 快速体验
+
+需要 Python 3.10+。基础安装只依赖 NumPy。合成示例无需视频、模型权重、GPU 或仿真器。
 
 ```bash
-cd /mnt/data/clw/project/real2sim_eval
-python3 -m r2s_eval run
+git clone --depth 1 https://github.com/LiweiCheng1203/real2sim_eval.git
+cd real2sim_eval
+python -m pip install .
+python -m r2s_eval demo --output runs/demo
 ```
 
-程序先核验 667 个文件及协议的 SHA-256，再从逐帧视觉记录、静置观测、机器人状态、物体观测和终局事件计算结果。运行结束会打印 `runs/<UTC>/index.html` 的路径。每次创建新目录，已有结果保持原样。单独安装命令行工具可运行 `python3 -m pip install .`，之后用 `r2s-eval run --input /path/to/results`。
+用浏览器打开 `runs/demo/index.html`。示例在本地生成两条虚构轨迹供每个任务使用，包含人为构造的图像测量值、物体与机械臂轨迹和终局事件。可以在 `runs/demo/demo-input/` 查看完整输入格式。演示数字只用于检查程序。
 
-| 维度 | 指标 | 如何取样 |
+## 指标
+
+| 维度 | 指标 | 采样与比较 |
 |---|---|---|
-| 门控 | 静态门控通过率 ↑ | 关键物体清单，初始穿透 ≤1 mm，静置 1.25 s 后位移 <10 mm、功能转角 <5° |
-| 视觉 · 全局 | PSNR ↑、SSIM ↑、LPIPS AlexNet ↓ | 三视角整图，全程每帧，逐视角等权 |
-| 视觉 · 实例 | Object F1 ↑ | 三视角全程逐帧，轮廓 IoU ≥0.5 一对一匹配 |
-| 视觉 · 任务区域 | ROI SSIM ↑、RGB MAE ↓、可见表面 F1@10 mm ↑ | 主相机首帧。2D 使用真机区域，3D 使用各自任务物体的可见点 |
-| 物理 | TCP 位移误差 ↓、夹爪开度变化误差 ↓、目标物体位移 ADE ↓ | 均以 mm 计。前两项按活动臂等权，第三项只看任务目标和三方共同可见时刻 |
-| 语义 | 终局成败一致率 ↑ | 真机成功、失败分列复现数和分母，任一版本不可判则两版同时移出该项 |
+| 门控 | 静态门控通过率 ↑ | 关键物体清单、初始穿透及静置 1.25 秒后的位移和功能转角 |
+| 视觉 · 全局 | PSNR ↑、SSIM ↑、LPIPS AlexNet ↓ | 整段轨迹的全图，三视角等权 |
+| 视觉 · 实例 | Object F1 ↑ | 逐帧可见实例轮廓一对一匹配，IoU ≥ 0.5 |
+| 视觉 · 任务区域 | ROI SSIM ↑、RGB MAE ↓、可见表面 F1@10 mm ↑ | 主视角首帧的任务物体 |
+| 物理 | TCP 位移误差 ↓、夹爪开度变化误差 ↓、目标物体位移 ADE ↓ | 以 mm 计。按有效臂或目标物体等权 |
+| 语义 | 终局成败一致率 ↑ | 同时给出真机成功和失败时的复现率、不可判数量 |
 
-门控失败仍参与这批研究对比。门控只涉及初始化和无动作静置。主流程不检查动态穿透，不计算 Contact Agreement 或 Unexpected Contact Rate。语义沿用原核心判据，包括研磨不要求归杵。详见[计算定义和适用范围](docs/metrics.md)。
+[指标定义与公式](docs/metrics.md) · [输入格式](docs/inputs.md) · [从像素计算视觉指标](docs/pixels.md) · [评测参数](r2s_eval/protocol.json)
 
-## 复现与检查
+## 使用自己的数据
+
+自行完成相机配准、动作回放和时间同步，再按[输入说明](docs/inputs.md)提供观测。可选择一个或多个支持的任务，轨迹数由输入目录决定。评分器使用 `V1` 和 `MuJoCo` 两个版本标识。命令行不会启动仿真器。
 
 ```bash
-python3 -m unittest discover -s tests -v
-python3 -m r2s_eval check
-python3 -m r2s_eval run --output runs/my-check
-python3 scripts/check_benchmark.py runs/my-check
+python -m r2s_eval run --input data --output runs/comparison
 ```
 
-`--output` 需指定未使用的目录。最后一行独立对照 [逐例基准](benchmarks/arx2-v1/expected_cases.csv) 与 [分母基准](benchmarks/arx2-v1/expected_support.csv)，检查 120 条版本记录、6 组 × 12 项均值和输出哈希。计算程序不会读这些预期分数。只有源代码时可单独运行单元测试，实测复算还需要服务器或离线包里的 `results/`。输入清单见 [arx2_val.json](r2s_eval/arx2_val.json)。
+每次指定新目录，省略 `--output` 时使用 `runs/<UTC>/`。如需固定同一批输入，可用首轮生成的清单校验并复算。
 
-| 输出 | 用途 |
+```bash
+python -m r2s_eval check --input data --lock runs/comparison/inputs.json
+python -m r2s_eval run --input data --lock runs/comparison/inputs.json
+```
+
+| 生成文件 | 内容 |
 |---|---|
-| `index.html` | 离线报告，可搜索样本和查看各任务配对区间 |
-| `scorecard.csv`、`scorecard.json` | 6 组结果、分母、有效臂数和运动覆盖 |
-| `cases.csv` | 120 条轨迹与版本记录，含门控失败原因、语义判定、动作哈希 |
-| `views.csv` | 360 路视频、328,116 帧的分视角统计 |
-| `objects.csv` | 100 个候选目标窗口，包含未活动、未达可测要求的目标 |
-| `paired_ci.csv` | 36 个 V1 减 MuJoCo 的配对差与 95% 区间 |
-| `inputs.json`、`protocol.json`、`manifest.json` | 实际输入、协议、运行环境、评分源码和输出的摘要 |
+| `index.html` | 离线报告，可检索轨迹并展开各项区间 |
+| `scorecard.csv`、`scorecard.json` | 分任务和版本的指标均值、分母与覆盖率计数 |
+| `cases.csv`、`views.csv`、`objects.csv` | 逐轨迹、逐视角与逐物体明细 |
+| `paired_ci.csv` | V1 减 MuJoCo 的配对差和 95% 区间 |
+| `inputs.json`、`protocol.json`、`manifest.json` | 输入摘要、评测参数和复算信息 |
 
-### 本批验证结果
+## 开发与验证
 
-下表给出门控、物理和语义的复现检查点。完整 12 项及覆盖数见[六组结果](benchmarks/arx2-v1/scorecard.csv)。
+```bash
+python -m unittest discover -s tests -v
+```
 
-| 任务 | 版本 | 门控 | TCP mm | 开度变化 mm | 目标 ADE mm | 终局同判 |
-|---|---|---:|---:|---:|---:|---:|
-| 试管 | V1 | 19/20 | 11.70 | 3.14 | 49.06 | 14/19 |
-| 试管 | MuJoCo | 20/20 | 11.14 | 3.95 | 67.71 | 15/19 |
-| 研磨 | V1 | 20/20 | 14.87 | 4.89 | 46.59 | 18/20 |
-| 研磨 | MuJoCo | 20/20 | 14.52 | 4.69 | 61.56 | 16/20 |
-| 插板 | V1 | 20/20 | 6.32 | 7.79 | 12.08 | 14/20 |
-| 插板 | MuJoCo | 15/20 | 10.45 | 1.78 | 22.97 | 10/20 |
+测试均使用合成数据。需要直接计算整图指标时安装 `python -m pip install '.[pixels]'`，首次使用 LPIPS 需要 AlexNet 权重。更换任务或相机布局时，请核对[任务目标和观测筛选](r2s_eval/motion.py)、[物体清单](r2s_eval/gate.py)及[成功判据](r2s_eval/semantic.py)。
 
-试管 P090 无接收杯，终局两版共同可判 19 条。研磨 G103 的目标轨迹观测不足，该任务 ADE 采用 19 条。两例的其余可用指标均保留。空值在 CSV 中留空，在 JSON 中为 null。
-
-### 仓库导航
-
-- [原始数据、重提取及新实验接入](docs/rebuild.md)说明如何从真机 RGB、SAM、深度、LZ4 渲染和仿真记录重算，包括不依赖旧临时环境的 pro5000 命令。
-- [r2s_eval](r2s_eval/) 为当前评分程序。[tests](tests/) 为边界与配对测试。[scripts](scripts/) 包含基准比对和数据提取入口。
-- [原始场景评测记录](LEGACY_D1.md)、[framework](framework/)、[motion_pilot](motion_pilot/) 和 [convergence](convergence/) 保留已有数据提取实现和历史实验。其中候选表、阈值扫描与对照试验仅供追溯。
-
-真机深度与实例来自 FoundationStereo 和 SAM 3，部分相机参与过建模，VAL 用于诊断和调参。当前结果适合对这批场景定位差异，推广到其他任务还需独立验证。
+本仓库的常规输出目录、输入目录和模型缓存均已加入 Git 忽略规则。请在分享前检查自行指定的输出路径。

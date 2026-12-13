@@ -17,7 +17,7 @@ class VisualTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.cfg = dict(views=list(visual.VIEWS), surface_mm=10, roi_support="ids")
-        self.case = self.root / "streams/align/P001"
+        self.case = self.root / "streams/align/example-a"
         # Deliberately use a different frame count for each view.
         for i, view in enumerate(visual.VIEWS):
             directory = self.case / view
@@ -25,7 +25,7 @@ class VisualTest(unittest.TestCase):
             n = i + 1
             meta = dict(
                 task="align",
-                case="P001",
+                case="example-a",
                 cam=view,
                 n=n,
                 first_ms=10,
@@ -37,7 +37,7 @@ class VisualTest(unittest.TestCase):
                 src = "recorded_actions_sha256" if engine == "v1" else "action_sha256"
                 meta["sim"][engine] = dict(
                     task="align",
-                    case="P001",
+                    case="example-a",
                     cam=view,
                     frames=n,
                     version=engine,
@@ -54,13 +54,13 @@ class VisualTest(unittest.TestCase):
                         writer.writerow([j, 10 * (j + 1), 0, n * 10, 0.4, 0.3, nr, ns, tp])
                 meta["result_sha256"][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
             (directory / "verified.json").write_text(json.dumps(meta))
-        self.region = self.root / "framework_20261212/surfaces.csv"
+        self.region = self.root / "observations/surfaces.csv"
         self.region.parent.mkdir()
         self.region.write_text(
             "task,case,engine,support,ref_points,sim_points,roi_pixels,ssim,rgb_mae,p10,r10\n"
-            "align,P001,v1,rays,4,4,4,1,0,1,1\n"
-            "align,P001,v1,ids,4,2,4,0.5,7,1,0.5\n"
-            "align,P001,mujoco,ids,4,1,4,0.3,21,0,0\n"
+            "align,example-a,v1,rays,4,4,4,1,0,1,1\n"
+            "align,example-a,v1,ids,4,2,4,0.5,7,1,0.5\n"
+            "align,example-a,mujoco,ids,4,1,4,0.3,21,0,0\n"
         )
 
     def test_view_and_frame_weighting(self):

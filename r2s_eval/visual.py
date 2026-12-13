@@ -1,9 +1,4 @@
-"""Score verified per-frame ledgers and the initial task-region measurements.
-
-The GPU extractor is evaluate.py (TorchMetrics and objects.cc). The initial
-base_0 region and nearest-neighbour precision/recall come from framework/surface.py.
-No task summaries or previous rankings are used.
-"""
+"""Validate and aggregate frame and region measurements from r2s_eval.pixels."""
 
 import csv
 import gzip
@@ -145,7 +140,7 @@ def evaluate(root: Path, cfg: dict) -> tuple[list[dict], list[dict]]:
             "This protocol requires all three views, ids support and a 10 mm surface threshold"
         )
     streams = Path(root) / "streams"
-    regions = _surfaces(Path(root) / "framework_20261212" / "surfaces.csv")
+    regions = _surfaces(Path(root) / "observations" / "surfaces.csv")
     ids = sorted({p.parts[-4:-2] for p in streams.glob("*/*/*/verified.json")})
     if not ids or set(regions) != {(t, c, e) for t, c in ids for e in VERSIONS}:
         raise ValueError("Visual episodes and initial task regions do not match")

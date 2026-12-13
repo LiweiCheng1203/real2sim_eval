@@ -1,9 +1,8 @@
 """Key-component inventory and static initialization checks on all free bodies.
 
-The task names below encode the 60 reviewed ARX2 validation cases. Translate the
-human inventory into each engine's IDs before comparing it with scene instances.
-An align post counts as one assembly. A newly annotated dataset requires its own
-inventory, including exceptions (the recorded shiguan/P090 has no beaker).
+The real inventory is annotated per episode using each engine's component names.
+The scope lists names that must be checked even when absent in the real scene.
+An align post counts as one assembly.
 """
 
 import csv
@@ -12,7 +11,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 _VERSIONS = {"v1": "V1", "mujoco": "MuJoCo"}
-_COMPONENTS = {
+_DEFAULT_SCOPE = {
     ("shiguan", "v1"): "white_rack yellow_rack platform tube_1 tube_2 tube_5 cup",
     ("shiguan", "mujoco"): "white_rack yellow_rack platform tube0 tube1 tube5 beaker",
     ("grind_solid", "v1"): "mortar pestle tray small_bowl platform",
@@ -23,13 +22,31 @@ _COMPONENTS = {
 
 
 def inventory_failures(row: dict) -> list[str]:
+    """Compare name multiplicities within the annotated scope of this episode."""
     task, case, engine = row["task"], row["case"], row["engine"]
-    expected = Counter(_COMPONENTS[task, engine].split())
-    scope = set(expected)
-    if (task, case) == ("shiguan", "P090"):
-        del expected["cup" if engine == "v1" else "beaker"]
-    declared = Counter(o for o in row["inventory"].split("|") if o in scope)
-    visible = Counter(o for o in row["rendered"].split("|") if o in scope)
+    label = f"{task}/{case}/{engine}"
+
+    def names(field):
+        value = row.get(field)
+        if not isinstance(value, str):
+            raise ValueError(f"{label}: missing {field}")
+        if not value.strip():
+            return []
+        parts = [name.strip() for name in value.split("|")]
+        if not all(parts):
+            raise ValueError(f"{label}: empty component in {field}")
+        return parts
+
+    expected = Counter(names("expected"))
+    if not expected:
+        raise ValueError(f"{label}: missing reference inventory")
+    scope = set(names("scope")) if "scope" in row else set()
+    if not scope:
+        scope = set(_DEFAULT_SCOPE[task, engine].split()) | set(expected)
+    if not scope.issuperset(expected):
+        raise ValueError(f"{label}: scope excludes an expected component")
+    declared = Counter(o for o in names("inventory") if o in scope)
+    visible = Counter(o for o in names("rendered") if o in scope)
     if declared != visible:
         raise ValueError(f"{task}/{case}/{engine}: inconsistent declared and rendered components")
     missing = [f"missing:{o}" for o in sorted((expected - visible).elements())]
@@ -69,10 +86,10 @@ def _records(path: Path):
 
 
 def evaluate(root: Path, cfg: dict) -> list[dict]:
-    source = root / "framework_20261212/gate"
+    source = root / "observations/gate"
     inventory, objects = {}, defaultdict(dict)
     for key, row in _records(source / "inventory.csv"):
-        if key in inventory or (key[0], key[2]) not in _COMPONENTS:
+        if key in inventory or (key[0], key[2]) not in _DEFAULT_SCOPE:
             raise ValueError(f"{key}: duplicate or unsupported inventory entry")
         inventory[key] = row
     for key, row in _records(source / "gate_objects.csv"):

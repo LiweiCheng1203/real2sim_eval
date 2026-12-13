@@ -397,10 +397,13 @@ def evaluate(root: Path, cfg: dict) -> list[dict]:
         or cfg["max_camera_disagreement_mm"] < 0
     ):
         raise ValueError("Invalid motion thresholds")
-    tcp, wrist = _tables(root / "motion_pilot_20261212")
+    base = root / "observations/samples"
+    tcp, wrist = _tables(root / "tracking") if (base / "align").is_dir() else ({}, {})
     rows = []
     for task in TARGETS:
-        folder = root / "framework_20261212" / "samples" / task
+        folder = base / task
+        if not folder.is_dir():
+            continue
         files = sorted(folder.glob("*.npz"))
         if not files:
             raise FileNotFoundError(f"No target trajectory features in {folder}")

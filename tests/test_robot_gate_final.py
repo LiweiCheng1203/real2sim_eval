@@ -32,14 +32,39 @@ class GateTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             gate.static_checks(bodies, cfg)
 
-    def test_reviewed_no_beaker_exception_and_rendered_consistency(self):
-        ids = "white_rack|yellow_rack|platform|tube_1|tube_2|tube_5|cup|orange_bottle"
-        row = dict(task="shiguan", case="P090", engine="v1", inventory=ids, rendered=ids)
+    def test_expected_components_depend_on_annotation(self):
+        ids = "white_rack|cup|decoration"
+        row = dict(
+            task="shiguan",
+            case="demo-a",
+            engine="v1",
+            inventory=ids,
+            rendered=ids,
+            expected="white_rack",
+        )
         self.assertEqual(gate.inventory_failures(row), ["extra:cup"])
-        row["case"] = "P010"
+        row["expected"] = "white_rack|cup"
         self.assertEqual(gate.inventory_failures(row), [])
-        row["inventory"] = ids.replace("cup|", "")
-        with self.assertRaises(ValueError):
+        row["inventory"] = "white_rack"
+        with self.assertRaisesRegex(ValueError, "inconsistent"):
+            gate.inventory_failures(row)
+
+    def test_custom_scope_and_multiplicity(self):
+        row = dict(
+            task="align",
+            case="demo-b",
+            engine="mujoco",
+            expected="block|block",
+            scope="block|peg",
+            inventory="block|peg|table",
+            rendered="block|peg",
+        )
+        self.assertEqual(gate.inventory_failures(row), ["missing:block", "extra:peg"])
+        row["scope"] = "peg"
+        with self.assertRaisesRegex(ValueError, "scope"):
+            gate.inventory_failures(row)
+        del row["expected"]
+        with self.assertRaisesRegex(ValueError, "expected"):
             gate.inventory_failures(row)
 
 
@@ -65,9 +90,9 @@ def trace():
 class RobotTest(unittest.TestCase):
     def test_window_and_equal_arm_weight(self):
         with tempfile.TemporaryDirectory() as tmp:
-            directory = Path(tmp) / "framework_20261212/phys_extra/traces/align"
+            directory = Path(tmp) / "observations/phys_extra/traces/align"
             directory.mkdir(parents=True)
-            np.savez(directory / "P001.npz", **trace())
+            np.savez(directory / "demo-a.npz", **trace())
             v1, mj = robot.evaluate(Path(tmp), {"active_width_mm": 75})
             self.assertEqual((v1["active_samples"], v1["active_arms"]), (3, 2))
             self.assertEqual(v1["tcp_mm"], (5 + 7) / 2)
@@ -103,25 +128,25 @@ class SemanticTest(unittest.TestCase):
     def test_unknown_does_not_become_failure_or_bias_one_side(self):
         known = dict(
             task="shiguan",
-            case="P090",
+            case="demo-a",
             version="V1",
             action_sha256="d" * 64,
             real_success=False,
-            native=True,
             undetermined_reason="",
             features=dict(received_fraction=0.0, seated=True),
         )
-        unknown = dict(known, version="MuJoCo", native=None, undetermined_reason="no_beaker")
+        unknown = dict(known, version="MuJoCo", undetermined_reason="missing_event")
+        del unknown["features"]
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "framework_20261212/semantics/semantic_inputs.json"
+            path = Path(tmp) / "observations/semantics/semantic_inputs.json"
             path.parent.mkdir(parents=True)
             path.write_text(json.dumps({"cases": [known, unknown]}))
             a, b = semantic.evaluate(Path(tmp), self.cfg)
-            self.assertFalse(a["sim_success"])  # event features override native=True
+            self.assertFalse(a["sim_success"])
             self.assertIsNone(b["sim_success"])
             for row in (a, b):
                 self.assertIsNone(row["outcome_agreement"])
-                self.assertIn("no_beaker", row["semantic_reason"])
+                self.assertIn("missing_event", row["semantic_reason"])
             unknown["action_sha256"] = "e" * 64
             path.write_text(json.dumps({"cases": [known, unknown]}))
             with self.assertRaises(ValueError):

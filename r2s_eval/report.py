@@ -65,14 +65,15 @@ def section(title, note, body):
     return f"<section><h2>{escape(title)}</h2><p>{escape(note)}</p>{body}</section>"
 
 
-def render(data, cfg):
+def render(data, cfg, *, synthetic=False):
+    title = "合成数据演示 · 仅用于验证计算流程" if synthetic else "同一条真实动作，两版仿真表现"
     rows, cases = data["scorecard"], data["cases"]
     n = sum(r["case_n"] for r in rows[::2])
     out = [
         f"""<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Real2Sim · 配对评测</title><style>{CSS}</style><main><header>
-<small>{escape(cfg["id"])}　 /　 VAL</small><h1>同一条真实动作，两版仿真表现</h1>
+<small>{escape(cfg["id"])}</small><h1>{title}</h1>
 {n} 条成对轨迹　 ·　 {len(data["views"])} 路视频　 ·　 {sum(r["frames"] for r in rows):,} 帧　 ·　 12 项分列
 </header><nav><a href="#cases">查询逐条结果</a><a href="#ci">配对差与区间</a>
 <a href="scorecard.csv">汇总 CSV</a><a href="views.csv">分视角</a><a href="objects.csv">目标轨迹</a>
@@ -182,7 +183,7 @@ def render(data, cfg):
     )
     out.append(
         '<section id="cases"><h2>逐条核对</h2><p>横向滚动查看更多列。破折号表示缺少可比较的数据。</p>'
-        '<label>筛选 <input id="search" type="search" placeholder="P090、研磨、MuJoCo"></label>'
+        '<label>筛选 <input id="search" type="search" placeholder="轨迹编号、任务或版本"></label>'
         '<a href="cases.csv">完整逐条表</a>'
     )
     labels = {True: "成功", False: "失败", None: "—"}
@@ -231,12 +232,14 @@ def render(data, cfg):
     )
     for task in cfg["tasks"]:
         deltas = [r for r in data["paired_ci"] if r["task"] == task]
+        if not deltas:
+            continue
         out.append(
             "<details><summary>"
             + NAMES[task]
             + "</summary>"
             + table(
-                ["指标", "优向", "对数", "差值", "95% 下界", "95% 上界"],
+                ["指标", "优向", "轨迹对数", "差值", "95% 下界", "95% 上界"],
                 [
                     [
                         TITLES[r["metric"]],
@@ -251,7 +254,7 @@ def render(data, cfg):
             )
             + "</details>"
         )
-    out.append("""</section><footer>真机深度与实例为模型估计。当前验证集参与过调参，仅用于这批轨迹上的配对诊断。</footer>
+    out.append("""</section><footer>解释结果时请同时核对配对分母、传感器标定和目标物体的观测覆盖。</footer>
 <script>document.getElementById('search').oninput=function(){
 const term=this.value.trim().toLowerCase()
 for (const row of document.querySelectorAll('#cases tbody tr')) row.hidden=!row.textContent.toLowerCase().includes(term)

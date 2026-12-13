@@ -1,7 +1,7 @@
 """Robot response on matched, timestamp-aligned displacement traces in mm.
 
-framework/phys_extra/response.py saves the channels real, V1, MuJoCo, command
-in this order. All displacements start at the first common sample. Commanded
+Channel order is real, V1, MuJoCo, command.
+All displacements start at the first common sample. Commanded
 opening helps define the window but is never used as a simulated response.
 """
 
@@ -39,7 +39,7 @@ def arm_errors(trace, side: str, active_width_mm: float) -> tuple:
     if not np.allclose(width[:, 0], real_open - real_open[0], atol=1e-6, rtol=0):
         raise ValueError(f"{side}: real opening does not match displacement trace")
 
-    # Do not reuse the archived active mask. Recompute for this threshold.
+    # Use the same real-command window for both simulations.
     keep = elapsed & (np.minimum(real_open, cmd_open) < active_width_mm)
     n = int(keep.sum())
     if n == 0:
@@ -54,7 +54,7 @@ def evaluate(root: Path, cfg: dict) -> list[dict]:
     threshold = cfg["active_width_mm"]
     if not np.isfinite(threshold) or threshold <= 0:
         raise ValueError("active_width_mm must be finite and positive")
-    source = root / "framework_20261212/phys_extra/traces"
+    source = root / "observations/phys_extra/traces"
     files = sorted(source.glob("*/*.npz"))
     if not files:
         raise FileNotFoundError(f"No robot traces in {source}")

@@ -4,11 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "arx2-real2sim-eval"
-version = "1.0.0"
+version = "1.1.0"
 description = "Paired ARX2 scene, appearance, motion and final-outcome evaluation"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24,<3"]
+
+[project.optional-dependencies]
+pixels = ["scipy>=1.10", "torch>=2.1", "torchvision>=0.16", "torchmetrics==1.6.3"]
 
 [project.scripts]
 r2s-eval = "r2s_eval.__main__:main"
@@ -17,7 +20,7 @@ r2s-eval = "r2s_eval.__main__:main"
 packages = ["r2s_eval"]
 
 [tool.setuptools.package-data]
-r2s_eval = ["*.json"]
+r2s_eval = ["protocol.json"]
 
 [tool.ruff]
 line-length = 105

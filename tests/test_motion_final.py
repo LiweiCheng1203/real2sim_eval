@@ -94,7 +94,7 @@ class PairedMotion(unittest.TestCase):
         features = np.stack([bowl, pestle, bowl, pestle, bowl, bowl, pestle, bowl], axis=1)
         features[1:, 6, 3] += 0.010
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "G001.npz"
+            path = Path(directory) / "example-b.npz"
             np.savez(
                 path,
                 ts=ts,
