@@ -24,6 +24,61 @@ SCENES = {
 }
 
 
+def _definitions():
+    """An example registration shared by both simulations and the real annotator."""
+    tasks = {
+        "shiguan": [
+            ("pick_up", "操作管离开初始架", "首次闭爪至倾倒前"),
+            ("pour", "接收比例达到 80%", "倾倒开始至倒液结束"),
+            ("return", "操作管回到指定架且松爪后留稳", "最后一次松爪至结束"),
+            ("outcome", "接收比例达到 80% 且操作管稳定入架", "回放结束时"),
+        ],
+        "grind_solid": [
+            ("grind", "有效研磨至少 0.15 秒且路径至少 35 mm", "首次接触至离开研钵"),
+            ("transfer", "至少 50% 物料进入托盘", "转移结束时"),
+            ("outcome", "达到有效研磨和物料转移两项要求", "整段回放及终态"),
+        ],
+        "align": [
+            ("left_seat", "左件进入指定孔并在松爪后留稳", "左爪松开至结束"),
+            ("right_seat", "右件进入指定孔并在松爪后留稳", "右爪松开至结束"),
+            ("outcome", "两件均正确入位且松爪后留稳", "两爪松开后至结束"),
+        ],
+    }
+    return {
+        task: {
+            name: dict(
+                rule="features" if name == "outcome" else ("insert" if task == "align" else "label"),
+                condition=condition,
+                window=window,
+                insufficient="无法确认对象或缺少时窗内的关键证据",
+            )
+            for name, condition, window in defs
+        }
+        for task, defs in tasks.items()
+    }
+
+
+def _events(task, passed):
+    features = {
+        "shiguan": dict(received_fraction=0.9, seated=passed),
+        "grind_solid": dict(grind_s=0.2, grind_m=0.05, tray_fraction=0.75 if passed else 0.25),
+        "align": dict(seat_count=2 if passed else 1),
+    }
+    stages = {
+        "shiguan": {"pick_up": True, "pour": True, "return": passed},
+        "grind_solid": dict(grind=True, transfer=passed),
+        "align": dict(left_seat=True, right_seat=passed),
+    }
+    events = {
+        name: dict(success=label, evidence=f"synthetic/{name}") for name, label in stages[task].items()
+    }
+    if task == "align":
+        for event in events.values():
+            event["features"] = dict(entered_target=event.pop("success"), stable_after_release=True)
+    events["outcome"] = dict(features=features[task], evidence="synthetic/final")
+    return events
+
+
 def _csv(path, rows):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("x", newline="", encoding="utf-8") as f:
@@ -144,6 +199,17 @@ def generate(root: Path) -> None:
             errors = {"v1": 1 if success else 2, "mujoco": 2 if success else 1}
             _streams(root, task, case, action, errors)
             _motion(obs, task, case, action, errors, tcp_rows)
+            simulated = {}
+            events.append(
+                dict(
+                    task=task,
+                    case=case,
+                    group="demo",
+                    action_sha256=action,
+                    real=dict(source=f"synthetic/{task}/{case}", events=_events(task, success)),
+                    sim=simulated,
+                )
+            )
             for engine, bias in errors.items():
                 key = dict(task=task, case=case, engine=engine)
                 names = [f"part-{i}" for i in range(len(SCENES[task]))]
@@ -175,29 +241,20 @@ def generate(root: Path) -> None:
                     )
                 )
                 label = success if bias == 1 else not success
-                features = {
-                    "shiguan": dict(received_fraction=0.9, seated=label),
-                    "grind_solid": dict(
-                        grind_s=0.2, grind_m=0.05, tray_fraction=0.75 if label else 0.25
-                    ),
-                    "align": dict(seat_count=2 if label else 1),
-                }
-                events.append(
-                    dict(
-                        task=task,
-                        case=case,
-                        version=visual.VERSIONS[engine],
-                        action_sha256=action,
-                        real_success=success,
-                        features=features[task],
-                        undetermined_reason="",
-                    )
+                observations = _events(task, label)
+                if task == "shiguan" and success and engine == "mujoco":
+                    observations["pick_up"] = dict(reason="虚构示例缺少夹取时的状态")
+                simulated[visual.VERSIONS[engine]] = dict(
+                    action_sha256=action, events=observations, physics_pass=True
                 )
     _csv(obs / "gate/inventory.csv", inventory)
     _csv(obs / "gate/gate_objects.csv", bodies)
     _csv(obs / "surfaces.csv", surfaces)
     (obs / "semantics").mkdir()
-    inputs.save_json(obs / "semantics/semantic_inputs.json", {"cases": events})
+    inputs.save_json(
+        obs / "semantics/semantic_inputs.json",
+        {"synthetic": True, "definitions": _definitions(), "cases": events},
+    )
     _csv(root / "tracking/align/tcp.csv", tcp_rows)
     # There are no occlusions in the toy data, so no supplementary wrist detections.
     for side in ("wrist", "wrist_left"):

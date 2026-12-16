@@ -125,7 +125,7 @@ class SemanticTest(unittest.TestCase):
         for n in (0, 1, 2):
             self.assertEqual(semantic.success("align", {"seat_count": n}, self.cfg), n == 2)
 
-    def test_unknown_does_not_become_failure_or_bias_one_side(self):
+    def test_unknown_only_excludes_that_version_from_its_own_score(self):
         known = dict(
             task="shiguan",
             case="demo-a",
@@ -144,9 +144,11 @@ class SemanticTest(unittest.TestCase):
             a, b = semantic.evaluate(Path(tmp), self.cfg)
             self.assertFalse(a["sim_success"])
             self.assertIsNone(b["sim_success"])
-            for row in (a, b):
-                self.assertIsNone(row["outcome_agreement"])
-                self.assertIn("missing_event", row["semantic_reason"])
+            self.assertTrue(a["outcome_agreement"])
+            self.assertEqual(a["confusion"], "TN")
+            self.assertFalse(a["common"])
+            self.assertIsNone(b["outcome_agreement"])
+            self.assertIn("missing_event", b["semantic_reason"])
             unknown["action_sha256"] = "e" * 64
             path.write_text(json.dumps({"cases": [known, unknown]}))
             with self.assertRaises(ValueError):

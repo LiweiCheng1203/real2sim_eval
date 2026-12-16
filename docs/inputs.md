@@ -67,9 +67,11 @@ feat 的前 K 列为真机候选，接着 S 列为 V1，最后 S 列为 MuJoCo�
 
 插板按活动帧提供 `align/tcp.csv`，含 `case,object,i,Z,proj_u,proj_v,width_mm`。object 取 left 或 right，i 为从零开始的采样索引，Z 为主相机坐标系深度，单位米。左右腕候选分别写入 `wrist_left/raw.csv`、`wrist/raw.csv`，含 `case,i,delta_ms,id,area,valid_frac,mad,dist_mm,r,g,b,x,y,z`。mad 与距离以 mm 计，三维坐标已变换至主相机坐标系并以米计。没有补充腕部观测时保留表头。
 
-## 终局语义
+## 关键交互与终局
 
-`semantic_inputs.json` 顶层为含 cases 数组的对象。每条记录包含 task、case、version、action_sha256、布尔型 real_success、undetermined_reason 和 features。version 取 `V1` 或 `MuJoCo`。可判时 undetermined_reason 为空字符串。缺测时填写具体原因，配对双方都从该项分母移出。
+见[事件登记、可判定条件和完整 JSON 示例](agreement.md)。`semantic_inputs.json` 通过 `definitions` 为所有来源定义相同的判据。每条真机轨迹在 `cases` 中只登记一次，再添加各版本的仿真观测。每项事件只需提供判定和证据引用，或给出未判原因。缺少整条仿真时仍保留真机记录。只有事件数据时，使用 `python -m r2s_eval agreement --input data/semantic_inputs.json`。
+
+选择终局 `rule=features` 时，真机和仿真使用以下相同字段。判定入位时须确认指定目标和松爪后稳定性。
 
 | 任务 | features 字段 |
 |---|---|

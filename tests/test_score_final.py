@@ -77,6 +77,9 @@ class IntegrationRules(unittest.TestCase):
         for r in score.differences("shiguan", a, b, boot):
             self.assertEqual((r["n"], r["v1_minus_mujoco"], r["ci_low"], r["ci_high"]), (1, -1, -1, -1))
         a[1]["outcome_agreement"] = True
+        result = list(score.differences("shiguan", a, b, boot))
+        self.assertEqual(result[-1]["n"], 1)
+        a[1]["tcp_mm"] = 1
         with self.assertRaisesRegex(ValueError, "support"):
             list(score.differences("shiguan", a, b, boot))
 

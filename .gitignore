@@ -23,6 +23,8 @@ manifest.json
 scorecard.json
 verified.json
 semantic_inputs.json
+agreement.json
+registry.json
 
 # Local environments and model caches
 .env

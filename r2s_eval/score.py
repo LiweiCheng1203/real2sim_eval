@@ -5,7 +5,7 @@ from math import fsum, isfinite
 
 import numpy as np
 
-from . import gate, inputs, motion, robot, semantic, visual
+from . import agreement, gate, inputs, motion, robot, semantic, visual
 
 # Output column -> episode value. Keep visual sampling scopes separate.
 METRICS = {
@@ -98,21 +98,41 @@ def summary(task, version, rows):
     """Every episode has equal weight. Failed gates stay in all applicable comparisons."""
     out = dict(task=task, version=version)
     out.update({name: mean(r[column] for r in rows) for name, column in METRICS.items()})
-    sem = [r for r in rows if r["outcome_agreement"] is not None]
+    stats = agreement.summarize(
+        [dict(r, agreement=r["outcome_agreement"], static_gate_failure=r["gate_failures"]) for r in rows]
+    )
     out.update(
         case_n=len(rows),
         gate_pass_n=sum(r["gate_pass"] for r in rows),
         robot_cases=sum(r["tcp_mm"] is not None for r in rows),
         motion_cases=sum(r["target_motion_ade_mm"] is not None for r in rows),
-        semantic_match_n=sum(r["outcome_agreement"] for r in sem),
-        semantic_n=len(sem),
-        semantic_unscored=len(rows) - len(sem),
+        semantic_match_n=stats["tp"] + stats["tn"],
+        semantic_n=stats["decidable_n"],
+        semantic_unscored=len(rows) - stats["decidable_n"],
+        semantic_coverage=stats["coverage"],
+        success_match_n=stats["tp"],
+        success_agreement=stats["success_recall"],
+        failure_match_n=stats["tn"],
+        failure_agreement=stats["failure_recall"],
+        acceptance_pending_n=sum(r["acceptance_pending"] for r in rows),
     )
-    for label, flag in (("success", True), ("failure", False)):
-        values = [r["outcome_agreement"] for r in sem if r["real_success"] == flag]
-        out["real_" + label + "_n"] = len(values)
-        out[label + "_match_n"] = sum(values)
-        out[label + "_agreement"] = mean(values)
+    for k in (
+        "tp",
+        "tn",
+        "fp",
+        "fn",
+        "real_success_n",
+        "real_failure_n",
+        "real_unknown_n",
+        "sim_unknown_n",
+        "common_n",
+        "common_agreement",
+        "unresolved_n",
+        "physics_unknown_n",
+        "physics_failed_n",
+        "static_gate_failed_n",
+    ):
+        out[k] = stats[k]
     for k in (
         "frames",
         "object_frames",
@@ -140,6 +160,10 @@ def differences(task, left, right, bootstrap):
     for name, field in METRICS.items():
         delta = []
         for a, b in zip(left, right, strict=True):
+            # An available verdict still counts in its own method's scorecard.
+            # Bootstrap differences only on cases decidable by both methods.
+            if field == "outcome_agreement" and (a[field] is None or b[field] is None):
+                continue
             if (a[field] is None) != (b[field] is None):
                 raise ValueError(f"{task}/{a['case']}: inconsistent support for {field}")
             if a[field] is not None:
@@ -172,11 +196,13 @@ def calculate(root, protocol, lock):
     episodes = inputs.actions(root, lock["cases"])
     images, views = visual.evaluate(root, protocol["visual"])
     objects = motion.evaluate(root, protocol["motion"])
+    gates = gate.evaluate(root, protocol["gate"])
+    decisions = semantic.read(root, protocol["semantic"], gates)
     components = {
-        "gate": gate.evaluate(root, protocol["gate"]),
+        "gate": gates,
         "visual": images,
         "robot": robot.evaluate(root, protocol["robot"]),
-        "semantic": semantic.evaluate(root, protocol["semantic"]),
+        "semantic": semantic.terminal(decisions["events"]),
     }
     cases = join(episodes, protocol, components, objects)
     scores, ci = [], []
@@ -187,4 +213,4 @@ def calculate(root, protocol, lock):
             scores.append(summary(task, version, rows))
             groups.append(rows)
         ci.extend(differences(task, *groups, protocol["bootstrap"]))
-    return dict(scorecard=scores, cases=cases, views=views, objects=objects, paired_ci=ci)
+    return dict(scorecard=scores, cases=cases, views=views, objects=objects, paired_ci=ci, **decisions)

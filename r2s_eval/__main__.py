@@ -12,12 +12,13 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from . import inputs, report, score
+from . import agreement, inputs, report, score, semantic
 
 
 def table(path, rows):
     with path.open("w", newline="", encoding="utf-8") as f:
-        out = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
+        fields = agreement.PENDING_FIELDS if path.stem == "unresolved" else list(rows[0])
+        out = csv.DictWriter(f, fieldnames=fields, lineterminator="\n")
         out.writeheader()
         for row in rows:
             out.writerow({k: int(x) if isinstance(x, bool) else x for k, x in row.items()})
@@ -26,7 +27,10 @@ def table(path, rows):
 def write_run(path, data, cfg, lock):
     for name, rows in data.items():
         table(path / (name + ".csv"), rows)
-    inputs.save_json(path / "scorecard.json", data["scorecard"])
+    if "scorecard" in data:
+        inputs.save_json(path / "scorecard.json", data["scorecard"])
+    inputs.save_json(path / "agreement.json", data["agreement"])
+    inputs.save_json(path / "registry.json", agreement.registration(data, lock["protocol_sha256"]))
     inputs.save_json(path / "protocol.json", cfg)
     inputs.save_json(path / "inputs.json", lock)
     (path / "index.html").write_text(
@@ -77,21 +81,41 @@ def execute(args):
             root = stage / "demo-input"
             generate(root)
             result = inputs.snapshot(root, cfg)
+        elif args.command == "agreement":
+            doc = inputs.read_json(args.input)
+            data = semantic.assess(doc, cfg["semantic"], cfg["versions"])
+            result = dict(
+                protocol=cfg["id"],
+                protocol_sha256=inputs.digest(inputs.PROTOCOL),
+                sha256={args.input.name: inputs.digest(args.input)},
+                synthetic=doc.get("synthetic", False) is True,
+            )
         else:
             root = args.input
             result = inputs.verify(root, cfg, args.lock) if args.lock else inputs.snapshot(root, cfg)
-        data = score.calculate(root, cfg, result)
+        if args.command != "agreement":
+            data = score.calculate(root, cfg, result)
+        if getattr(args, "registry", None):
+            if inputs.read_json(args.registry) != agreement.registration(
+                data, result["protocol_sha256"]
+            ):
+                raise ValueError(
+                    "Changed event rules, cohort, grouping, reference or action in registry"
+                )
         write_run(stage, data, cfg, result)
         dest.mkdir()
         stage.replace(dest)
     if result["synthetic"]:
         print("合成演示数据，仅供验证计算流程。")
-    for row in data["scorecard"]:
+    for row in data.get("scorecard", []):
         print(
             f"{row['task']:12} {row['version']:7}  门控 {row['gate_pass_n']:2}/{row['case_n']}  "
             f"物体 ADE 可测 {row['motion_cases']:2}/{row['case_n']}  "
             f"终局同判 {row['semantic_match_n']:2}/{row['semantic_n']}"
         )
+    print(
+        f"按任务、分组、事件和版本汇总 {len(data['agreement'])} 行，待解决 {len(data['unresolved'])} 条版本记录"
+    )
     print((dest / "index.html").resolve())
 
 
@@ -100,6 +124,14 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     demo = sub.add_parser("demo", help="Generate synthetic inputs and run all metrics offline")
     demo.add_argument("--output", type=Path, help="New directory (default: runs/<UTC>)")
+    events = sub.add_parser(
+        "agreement", help="Compare registered interactions and outcomes from one JSON file"
+    )
+    events.add_argument("--input", type=Path, required=True, help="Semantic input JSON")
+    events.add_argument("--output", type=Path, help="New directory (default: runs/<UTC>)")
+    events.add_argument(
+        "--registry", type=Path, help="Verify the pre-registered real cases and event rules"
+    )
     for action, help_text in (
         ("run", "Score observations and publish a new local report"),
         ("check", "Verify a dataset against a saved lock"),
@@ -107,6 +139,10 @@ def main():
     ):
         cmd = sub.add_parser(action, help=help_text)
         cmd.add_argument("--input", type=Path, default=Path("data"), help="Dataset root (default: data)")
+        if action == "run":
+            cmd.add_argument(
+                "--registry", type=Path, help="Verify pre-registered real cases and event rules"
+            )
         if action != "lock":
             cmd.add_argument(
                 "--lock", type=Path, required=action == "check", help="Previously saved input lock"

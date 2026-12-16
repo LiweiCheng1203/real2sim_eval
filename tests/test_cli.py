@@ -56,9 +56,78 @@ class CliTest(unittest.TestCase):
                 writer.writeheader()
                 writer.writerows(records)
         events = obs / "semantics/semantic_inputs.json"
-        rows = json.loads(events.read_bytes())["cases"]
-        events.write_text(json.dumps({"cases": [r for r in rows if r["task"] == target]}))
+        doc = json.loads(events.read_bytes())
+        doc["cases"] = [r for r in doc["cases"] if r["task"] == target]
+        events.write_text(json.dumps(doc))
         out = self.base / "subset"
         self.call("run", "--input", self.data, "--output", out)
         results = json.loads((out / "scorecard.json").read_bytes())
         self.assertEqual([r["task"] for r in results], [target, target])
+
+    def test_standalone_with_registered_reference_and_lost_replay(self):
+        source = self.data / "observations/semantics/semantic_inputs.json"
+        doc = json.loads(source.read_bytes())
+        pending = self.base / "before"
+        completed = self.base / "after"
+        pre = self.base / "pre.json"
+        pre.write_text(
+            json.dumps(
+                dict(
+                    definitions=doc["definitions"],
+                    cases=[{k: v for k, v in r.items() if k != "sim"} for r in doc["cases"]],
+                )
+            )
+        )
+        self.call("agreement", "--input", pre, "--output", pending)
+        self.assertTrue(
+            all(r["coverage"] == 0 for r in json.loads((pending / "agreement.json").read_bytes()))
+        )
+        registry = pending / "registry.json"
+        del doc["cases"][0]["sim"]["V1"]
+        source.write_text(json.dumps(doc))
+        self.call("agreement", "--input", source, "--registry", registry, "--output", completed)
+        self.assertEqual(registry.read_bytes(), (completed / "registry.json").read_bytes())
+        for name in (
+            "event_definitions.csv",
+            "events.csv",
+            "agreement.csv",
+            "unresolved.csv",
+            "index.html",
+        ):
+            self.assertTrue((completed / name).is_file())
+        data = json.loads((completed / "agreement.json").read_bytes())
+        verdicts = {r["version"]: r for r in data if r["event"] == "outcome" and r["task"] == "shiguan"}
+        self.assertEqual(verdicts["V1"]["coverage"], 0.5)
+        self.assertEqual(verdicts["V1"]["success_recall"], 0.0)
+        self.assertEqual(verdicts["MuJoCo"]["decidable_n"], 2)
+        self.assertEqual(verdicts["MuJoCo"]["common_n"], 1)
+        # Full run accepts the same registry and preserves the independent denominator.
+        dest = self.base / "joint"
+        self.call("run", "--input", self.data, "--registry", registry, "--output", dest)
+        score = json.loads((dest / "scorecard.json").read_bytes())[0]
+        self.assertEqual(
+            (score["semantic_n"], score["real_success_n"], score["success_agreement"]), (1, 1, 0)
+        )
+        doc["definitions"]["shiguan"]["outcome"]["window"] = "changed"
+        source.write_text(json.dumps(doc))
+        failure = self.base / "failure"
+        self.assertIn(
+            "registry",
+            self.call(
+                "agreement", "--input", source, "--registry", registry, "--output", failure, ok=False
+            ).stderr,
+        )
+        self.assertFalse(failure.exists())
+
+    def test_no_pending_rows_and_html_escaping(self):
+        source = self.data / "observations/semantics/semantic_inputs.json"
+        doc = json.loads(source.read_bytes())
+        doc["cases"] = doc["cases"][-2:]
+        doc["cases"][0]["group"] = "<unsafe>"
+        source.write_text(json.dumps(doc))
+        out = self.base / "clean"
+        self.call("agreement", "--input", source, "--output", out)
+        self.assertEqual(len((out / "unresolved.csv").read_text().splitlines()), 1)
+        page = (out / "index.html").read_text()
+        self.assertIn("&lt;unsafe&gt;", page)
+        self.assertNotIn("<unsafe>", page)

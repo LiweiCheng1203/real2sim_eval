@@ -65,8 +65,151 @@ def section(title, note, body):
     return f"<section><h2>{escape(title)}</h2><p>{escape(note)}</p>{body}</section>"
 
 
+def percent(x):
+    return "—" if x is None else f"{x:.1%}"
+
+
+def agreement_section(data):
+    def scope(r):
+        return [NAMES.get(r["task"], r["task"]), r["group"], r["version"]]
+
+    def summary(rows):
+        return table(
+            [
+                "任务",
+                "组",
+                "版本",
+                "事件",
+                "一致率",
+                "可判/原始",
+                "可判比例",
+                "成功复现",
+                "失败复现",
+                "TP",
+                "TN",
+                "FP",
+                "FN",
+                "真机未判",
+                "仿真未判",
+                "共同可判",
+                "共同一致率",
+                "待解决",
+            ],
+            [
+                [
+                    *scope(r),
+                    r["event"],
+                    percent(r["agreement"]),
+                    f"{r['decidable_n']}/{r['case_n']}",
+                    percent(r["coverage"]),
+                    f"{percent(r['success_recall'])} ({ratio(r, 'tp', 'real_success_n')})",
+                    f"{percent(r['failure_recall'])} ({ratio(r, 'tn', 'real_failure_n')})",
+                    r["tp"],
+                    r["tn"],
+                    r["fp"],
+                    r["fn"],
+                    r["real_unknown_n"],
+                    r["sim_unknown_n"],
+                    r["common_n"],
+                    percent(r["common_agreement"]),
+                    r["unresolved_n"],
+                ]
+                for r in rows
+            ],
+        )
+
+    terminal = [r for r in data["agreement"] if r["event"] == "outcome"]
+    stages = [r for r in data["agreement"] if r["event"] != "outcome"]
+    pending = data["unresolved"]
+    unknown = [r for r in data["events"] if r["agreement"] is None]
+    details = summary(terminal)
+    if stages:
+        details += "<details open><summary>关键交互</summary>" + summary(stages) + "</details>"
+    else:
+        details += '<p class="bad">历史输入只提供终局。缺少关键交互标注，无法完成逐事件验收。</p>'
+    details += (
+        "<p>一致率取 (TP + TN) / 可判对数。成功复现率以全部真机成功为分母。"
+        "两版对照请看共同可判数和共同一致率。横向滚动可查看混淆计数和两侧未判数量。</p>"
+        "<details><summary>共用事件定义与观测时窗</summary>"
+        + table(
+            ["任务", "事件", "条件", "时窗", "证据不足"],
+            [
+                [
+                    NAMES.get(r["task"], r["task"]),
+                    r["event"],
+                    r["condition"],
+                    r["window"],
+                    r["insufficient"],
+                ]
+                for r in data["event_definitions"]
+            ],
+        )
+        + "</details>"
+    )
+    if unknown:
+        details += (
+            f"<details><summary>未判定事件 · {len(unknown)} 条版本记录</summary>"
+            + table(
+                ["任务", "组", "版本", "轨迹", "事件", "真机原因", "仿真原因"],
+                [
+                    [*scope(r), r["case"], r["event"], r["real_reason"] or "—", r["sim_reason"] or "—"]
+                    for r in unknown
+                ],
+            )
+            + "</details>"
+        )
+    details += (
+        "<details open><summary>验收核对 · 每条轨迹按版本计一次</summary>"
+        + table(
+            ["任务", "组", "版本", "原始", "物理未判", "物理未通过", "静态门控未通过", "待解决"],
+            [
+                [
+                    *scope(r),
+                    r["case_n"],
+                    r["physics_unknown_n"],
+                    r["physics_failed_n"],
+                    fmt(r["static_gate_failed_n"], 0),
+                    r["unresolved_n"],
+                ]
+                for r in data["acceptance"]
+            ],
+        )
+        + "<p>未提供物理核验记录或未完成核验的轨迹记入物理未判。各原因可能重叠。</p></details>"
+    )
+    details += f"<details><summary>验收待解决 · {len(pending)} 条轨迹与版本记录</summary>"
+    if pending:
+        details += table(
+            ["任务", "组", "版本", "轨迹", "涉及事件", "原因"],
+            [[*scope(r), r["case"], r["events"], r["reasons"]] for r in pending],
+        )
+    details += (
+        "</details><p>真机可判时，仿真缺测、证据不足或物理核验未通过的轨迹按版本去重。"
+        "物理问题单列，已知成败照常计分。</p>"
+        '<a href="agreement.csv">分组统计</a>　<a href="events.csv">逐事件证据</a>　'
+        '<a href="acceptance.csv">验收统计</a>　<a href="unresolved.csv">待解决清单</a>　<a href="registry.json">真机登记与判据</a>'
+    )
+    return (
+        '<div id="events">'
+        + section(
+            "关键交互与终局一致性",
+            "每个事件分别对照真机和当前版本。两端都有判定才进入该项一致率。",
+            details,
+        )
+        + "</div>"
+    )
+
+
 def render(data, cfg, *, synthetic=False):
     title = "合成数据演示 · 仅用于验证计算流程" if synthetic else "同一条真实动作，两版仿真表现"
+    if "scorecard" not in data:
+        return (
+            '<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            f"<title>Real2Sim · 一致性</title><style>{CSS}</style><main><header>"
+            f"<small>{escape(cfg['id'])}</small><h1>{title}</h1></header>"
+            + agreement_section(data)
+            + "</main></html>"
+        )
     rows, cases = data["scorecard"], data["cases"]
     n = sum(r["case_n"] for r in rows[::2])
     out = [
@@ -75,7 +218,7 @@ def render(data, cfg, *, synthetic=False):
 <title>Real2Sim · 配对评测</title><style>{CSS}</style><main><header>
 <small>{escape(cfg["id"])}</small><h1>{title}</h1>
 {n} 条成对轨迹　 ·　 {len(data["views"])} 路视频　 ·　 {sum(r["frames"] for r in rows):,} 帧　 ·　 12 项分列
-</header><nav><a href="#cases">查询逐条结果</a><a href="#ci">配对差与区间</a>
+</header><nav><a href="#events">关键交互与终局</a><a href="#cases">查询逐条结果</a><a href="#ci">配对差与区间</a>
 <a href="scorecard.csv">汇总 CSV</a><a href="views.csv">分视角</a><a href="objects.csv">目标轨迹</a>
 <a href="protocol.json">评测协议</a></nav>"""
     ]
@@ -161,26 +304,7 @@ def render(data, cfg, *, synthetic=False):
             + "</details>",
         )
     )
-    out.append(
-        section(
-            "04　终局语义",
-            "两版都能判定才计分。分别展示真机成功和失败时的复现情况，避免把总同判率当成任务成功率。",
-            table(
-                ["任务", "版本", "同判率 ↑", "同判", "真机成功时", "真机失败时", "配对不可判"],
-                [
-                    [
-                        *identify(r),
-                        "—" if r["outcome_agreement"] is None else f"{r['outcome_agreement']:.1%}",
-                        ratio(r, "semantic_match_n", "semantic_n"),
-                        ratio(r, "success_match_n", "real_success_n"),
-                        ratio(r, "failure_match_n", "real_failure_n"),
-                        r["semantic_unscored"],
-                    ]
-                    for r in rows
-                ],
-            ),
-        )
-    )
+    out.append(agreement_section(data))
     out.append(
         '<section id="cases"><h2>逐条核对</h2><p>横向滚动查看更多列。破折号表示缺少可比较的数据。</p>'
         '<label>筛选 <input id="search" type="search" placeholder="轨迹编号、任务或版本"></label>'
@@ -227,7 +351,7 @@ def render(data, cfg, *, synthetic=False):
         + "</section>"
     )
     out.append(
-        '<section id="ci"><h2>配对差 · V1 减 MuJoCo</h2><p>各任务内部按轨迹对重抽样 '
+        '<section id="ci"><h2>配对差 · V1 减 MuJoCo</h2><p>终局只使用共同可判轨迹。各任务内部按轨迹对重抽样 '
         + f"{cfg['bootstrap']['replicates']:,} 次。区间反映轨迹抽样波动，未计入测量偏差和多重比较。比例按 0–1 表示。</p>"
     )
     for task in cfg["tasks"]:
